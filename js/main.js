@@ -336,8 +336,9 @@
         dragLine.setAttribute('x2', d.curX);
         dragLine.setAttribute('y2', d.curY);
 
-        dragPill.style.left = d.startX + 'px';
-        dragPill.style.top = Math.max(66, d.startY - 46) + 'px';
+        const clampedPillX = Math.max(96, Math.min(window.innerWidth - 96, d.startX));
+        dragPill.style.left = clampedPillX + 'px';
+        dragPill.style.top = Math.max(108, d.startY - 46) + 'px';
         if (d.valid) {
           const iconMap = { thor: '⚡', frost: '❄️', firework: '🎆', fire: '🔥', normal: '🏹' };
           dragPill.textContent = (iconMap[d.skill] || '🏹') + ' 仰角 ' + d.angleDeg + '° · 力度 ' + d.powerPct + '%';

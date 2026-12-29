@@ -701,7 +701,8 @@
       const dx = this.dragStart.x - this.dragCurrent.x;
       const dy = this.dragCurrent.y - this.dragStart.y;
       const dist = Math.hypot(dx, dy);
-      const maxPull = Math.max(125, Math.min(220, Math.min(window.innerWidth, window.innerHeight) * 0.3));
+      const minDim = Math.min(window.innerWidth, window.innerHeight);
+      const maxPull = window.innerWidth < 520 ? Math.max(96, Math.min(152, minDim * 0.36)) : Math.max(125, Math.min(220, minDim * 0.3));
 
       if (dist < 18) {
         this.aimValid = false;
@@ -1972,9 +1973,14 @@
           this.camTargetPos.set(redClosePosX, redClosePosY, redClosePosZ);
           this.camTargetLook.set(redCloseLookX, redCloseLookY, 0);
         } else {
-          // Close-up showcase on Blue Castle so Qiuqiu sees archers evolve as he recruits & merges!
-          this.camTargetPos.set(blueX + 5.6, blueY + 5.8, (isPortrait ? 12.2 : 10.5) * (isPortrait ? portraitFactor * 0.8 : 1));
-          this.camTargetLook.set(blueX + 0.2, blueY + 3.2, 0);
+          // Close-up showcase on Blue Castle; on mobile portrait, aim slightly lower so Blue Castle sits cleanly ABOVE #prep-panel!
+          if (isPortrait) {
+            this.camTargetPos.set(blueX + 6.4, blueY + 6.4, 13.8 * portraitFactor * 0.8);
+            this.camTargetLook.set(blueX + 0.1, blueY + 1.6, 0);
+          } else {
+            this.camTargetPos.set(blueX + 5.6, blueY + 5.8, 10.5);
+            this.camTargetLook.set(blueX + 0.2, blueY + 3.2, 0);
+          }
         }
         lerpSpeed = 4.6;
       } else if (this.cameraMode === 'wide') {

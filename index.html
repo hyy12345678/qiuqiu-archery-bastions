@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>球球的弓箭堡垒：城堡战争 | qiuqiu Archery Bastions: Castle War</title>
   <link rel="stylesheet" href="css/style.css" />
 </head>
@@ -29,9 +29,9 @@
     <span id="boss-ribbon-text">BOSS 降临！</span>
   </div>
 
-  <!-- Top Status HUD -->
+  <!-- Top Status HUD (1-row on desktop, 2-row zero-overflow native layout on mobile portrait!) -->
   <header id="hud-top">
-    <div class="hud-group">
+    <div class="hud-group hud-left">
       <button id="btn-levels" class="hud-pill level-pill" title="选择关卡">
         <span>🏰</span>
         <span id="hud-level-num">第 1 关</span>
@@ -39,7 +39,7 @@
       </button>
     </div>
 
-    <div class="hud-group">
+    <div class="hud-group hud-center">
       <div class="versus-bar" title="蓝方 vs 红方 剩余兵力对比">
         <div class="vs-track">
           <div id="vs-fill-blue" class="vs-fill vs-fill-blue" style="width:50%;">
@@ -51,12 +51,14 @@
         </div>
         <div class="vs-crest">VS</div>
       </div>
-      <div id="hud-wind" class="hud-pill wind-pill" style="display:none;" title="当前风力与风向（已自动反映在抛物线虚线中）">
-        💨 顺风 ➡️ 1.2
-      </div>
     </div>
 
-    <div class="hud-group">
+    <div class="hud-group hud-sys">
+      <button id="btn-mute" class="icon-btn" title="静音开关">🔊</button>
+      <button id="btn-restart" class="icon-btn" title="重新布阵/重开本关">🔄</button>
+    </div>
+
+    <div class="hud-group hud-tools">
       <button id="btn-scout" class="icon-btn" title="侦察敌方城堡">🔭</button>
       <button id="btn-cam" class="icon-btn" title="切换原版视角 / 全景视角">🎥</button>
       <button id="btn-math" class="hud-pill math-pill" title="做200以内加减法与九九乘法赚积分！">
@@ -68,14 +70,17 @@
         <span id="hud-points">80</span>
         <span class="shop-tag">商城</span>
       </button>
-      <button id="btn-mute" class="icon-btn" title="静音开关">🔊</button>
-      <button id="btn-restart" class="icon-btn" title="重新布阵/重开本关">🔄</button>
     </div>
   </header>
 
-  <!-- Turn Indicator Banner & Level Tip -->
+  <!-- Turn Indicator Banner, Wind Badge & Level Tip -->
   <div id="turn-banner-wrap">
-    <div id="turn-banner" class="turn-blue turn-hidden">🏹 轮到球球发射！</div>
+    <div class="turn-row">
+      <div id="turn-banner" class="turn-blue turn-hidden">🏹 轮到球球发射！</div>
+      <div id="hud-wind" class="hud-pill wind-pill" style="display:none;" title="当前风力与风向（已自动反映在抛物线虚线中）">
+        💨 顺风 ➡️ 1.2
+      </div>
+    </div>
     <div id="level-tip">战前可招募并合成弓手，准备就绪就开战！</div>
   </div>
 
