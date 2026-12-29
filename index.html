@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>球球的弓箭堡垒：城堡战争 | qiuqiu Archery Bastions: Castle War</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <!-- 3D WebGL Canvas -->
+  <canvas id="game-canvas"></canvas>
+
+  <!-- 2D Slingshot Drag Indicator Overlay -->
+  <div id="drag-overlay">
+    <svg id="drag-svg">
+      <line id="drag-line" x1="0" y1="0" x2="0" y2="0" stroke="rgba(255,255,255,0.85)" stroke-width="4" stroke-dasharray="8 6" stroke-linecap="round" />
+    </svg>
+    <div id="drag-start-dot"></div>
+    <div id="drag-cur-dot"></div>
+    <div id="drag-pill">向后拖拽拉弓</div>
+  </div>
+
+  <!-- Floating World-to-Screen Popups -->
+  <div id="popup-layer"></div>
+
+  <!-- Top Status HUD -->
+  <header id="hud-top">
+    <div class="hud-group">
+      <button id="btn-levels" class="hud-pill level-pill" title="选择关卡">
+        <span>🏰</span>
+        <span id="hud-level-num">第 1 关</span>
+        <span id="hud-level-name">阳光草坪初战</span>
+      </button>
+    </div>
+
+    <div class="hud-group">
+      <div class="versus-bar" title="蓝方 vs 红方 剩余兵力对比">
+        <div class="vs-track">
+          <div id="vs-fill-blue" class="vs-fill vs-fill-blue" style="width:50%;">
+            <span class="vs-num"><span id="hud-blue-count">3</span> 🏹</span>
+          </div>
+          <div id="vs-fill-red" class="vs-fill vs-fill-red" style="width:50%;">
+            <span class="vs-num">🛡️ <span id="hud-red-count">3</span></span>
+          </div>
+        </div>
+        <div class="vs-crest">VS</div>
+      </div>
+      <div id="hud-wind" class="hud-pill wind-pill" style="display:none;" title="当前风力与风向（已自动反映在抛物线虚线中）">
+        💨 顺风 ➡️ 1.2
+      </div>
+    </div>
+
+    <div class="hud-group">
+      <button id="btn-scout" class="icon-btn" title="侦察敌方城堡">🔭</button>
+      <button id="btn-cam" class="icon-btn" title="切换原版视角 / 全景视角">🎥</button>
+      <button id="btn-math" class="hud-pill math-pill" title="做200以内加减法与九九乘法赚积分！">
+        <span>🧮</span>
+        <span>赚积分</span>
+      </button>
+      <button id="btn-shop" class="hud-pill coin-pill" title="打开球球积分商城">
+        <span>⭐</span>
+        <span id="hud-points">80</span>
+        <span class="shop-tag">商城</span>
+      </button>
+      <button id="btn-mute" class="icon-btn" title="静音开关">🔊</button>
+      <button id="btn-restart" class="icon-btn" title="重新布阵/重开本关">🔄</button>
+    </div>
+  </header>
+
+  <!-- Turn Indicator Banner & Level Tip -->
+  <div id="turn-banner-wrap">
+    <div id="turn-banner" class="turn-blue turn-hidden">🏹 轮到球球发射！</div>
+    <div id="level-tip">战前可招募并合成弓手，准备就绪就开战！</div>
+  </div>
+
+  <!-- Pre-Battle Prep & Merge Panel (Visible in PREP state!) -->
+  <section id="prep-panel" class="hidden">
+    <div class="prep-header">
+      <span class="prep-title">🏰 战前布阵与合成（点击或拖拽两个同级弓手即可进化！）</span>
+      <span id="prep-toast" class="prep-toast"></span>
+    </div>
+
+    <div id="merge-grid" class="merge-grid"></div>
+
+    <div class="prep-actions">
+      <button id="btn-prep-recruit" class="prep-btn prep-recruit">➕ 招募新兵 <span class="price-chip">40⭐</span></button>
+      <button id="btn-prep-automerge" class="prep-btn prep-merge">✨ 一键合成</button>
+      <button id="btn-prep-math" class="prep-btn prep-math">🧮 答题赚积分</button>
+      <button id="btn-prep-shop" class="prep-btn prep-shop">🏪 商城</button>
+      <button id="btn-begin-battle" class="prep-btn prep-battle">⚔️ 开始战斗！</button>
+    </div>
+  </section>
+
+  <!-- Bottom 5-Skill Hero Bar (Visible during combat!) -->
+  <footer id="skill-bar" class="hidden">
+    <button id="skill-normal" class="skill-btn skill-normal active" title="普通箭雨：全员齐射（Lv.4神箭王单人双发！）">
+      <span class="skill-icon">🏹</span>
+      <span class="skill-label">普通箭雨</span>
+    </button>
+
+    <button id="skill-fire" class="skill-btn skill-fire" title="燃烧火箭：高伤范围灼烧，引爆炸药桶与木墙">
+      <span class="skill-icon">🔥</span>
+      <span class="skill-label">燃烧火箭</span>
+      <span id="cd-fire" class="skill-mask"></span>
+    </button>
+
+    <button id="skill-thor" class="skill-btn skill-thor" title="雷神之锤：召唤天降3D闪电光柱击飞并眩晕敌人">
+      <span class="skill-icon">⚡</span>
+      <span class="skill-label">雷神之锤</span>
+      <span id="cd-thor" class="skill-mask"></span>
+      <span id="lock-thor" class="skill-mask">🔒第2关</span>
+    </button>
+
+    <button id="skill-frost" class="skill-btn skill-frost" title="寒冰法师：冰冻大范围敌人使其下回合无法反击">
+      <span class="skill-icon">❄️</span>
+      <span class="skill-label">寒冰法师</span>
+      <span id="cd-frost" class="skill-mask"></span>
+      <span id="lock-frost" class="skill-mask">🔒第4关</span>
+    </button>
+
+    <button id="skill-firework" class="skill-btn skill-firework" title="烟花巨箭：发射礼花火箭造成超大范围炫彩爆破">
+      <span class="skill-icon">🎆</span>
+      <span class="skill-label">烟花巨箭</span>
+      <span id="cd-firework" class="skill-mask"></span>
+      <span id="lock-firework" class="skill-mask">🔒第6关</span>
+    </button>
+  </footer>
+
+  <!-- Title Welcome Screen -->
+  <div id="title-overlay" class="overlay-backdrop">
+    <div class="modal-card">
+      <div class="title-emblem">🏰🏹⚡🧮⭐</div>
+      <h1 class="game-title">球球的弓箭堡垒：城堡战争</h1>
+      <div class="game-title-en">qiuqiu Archery Bastions: Castle War</div>
+      <p class="title-desc">
+        欢迎来到球球的城堡战场！四大主题世界、10 大关卡等你征服！<br />
+        <strong>🧮 数学赚积分</strong>：挑战 200 以内加减法与 9×9 乘法口诀，赢取 ⭐ 积分！<br />
+        <strong>✨ 招募与合成</strong>：在商城与战前阵地招募弓手，二合一进化成<strong>👑 Lv.4 皇家神箭王</strong>！
+      </p>
+      <div class="btn-row">
+        <button id="btn-start-game" class="btn-big btn-primary">🚀 进入城堡布阵！</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Victory / Defeat Result Modal -->
+  <div id="result-modal" class="overlay-backdrop hidden">
+    <div class="modal-card">
+      <div id="result-badge" class="modal-badge">🏆</div>
+      <div id="result-stars" class="result-stars">⭐⭐⭐</div>
+      <h2 id="result-title" class="modal-title title-win">大获全胜！</h2>
+      <p id="result-subtitle" class="modal-subtitle">挑战成功！</p>
+      <div id="result-reward" class="reward-banner">⭐ 本关获得 +50 积分</div>
+      <div class="btn-row">
+        <button id="btn-result-primary" class="btn-big btn-primary">➡️ 下一关</button>
+        <button id="btn-result-math" class="btn-big btn-math">🧮 答题赚积分</button>
+        <button id="btn-result-secondary" class="btn-big btn-secondary">🏪 积分商城</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Level Select Modal -->
+  <div id="level-modal" class="overlay-backdrop hidden">
+    <div class="modal-card">
+      <h2 class="modal-title" style="color:#1659c7;">🗺️ 选择关卡（10 关 · 4 大世界）</h2>
+      <div id="level-grid" class="level-grid"></div>
+      <div class="btn-row">
+        <button id="btn-close-levels" class="btn-big btn-secondary">返回城堡</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Unified Points Mall Modal -->
+  <div id="shop-modal" class="overlay-backdrop hidden">
+    <div class="modal-card modal-wide">
+      <h2 class="modal-title" style="color:#d98c00;">🏪 球球积分商城</h2>
+      <div class="mall-top-bar">
+        <span class="shop-header-coins">当前积分：⭐ <strong id="shop-points">80</strong></span>
+        <button id="btn-mall-goto-math" class="mini-pill-btn">🧮 答题赚积分</button>
+      </div>
+
+      <div class="mall-tabs">
+        <button class="mall-tab active" data-tab="upgrades">⚔️ 军团升级</button>
+        <button class="mall-tab" data-tab="supplies">🎁 招募与补给</button>
+        <button class="mall-tab" data-tab="skins">👑 皮肤与记录</button>
+      </div>
+
+      <div id="mall-notice" class="mall-notice"></div>
+      <div id="shop-list" class="shop-list"></div>
+
+      <div class="btn-row">
+        <button id="btn-close-shop" class="btn-big btn-primary">完成返回</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Math Quiz Station Modal (200以内加减法 + 9×9 乘法口诀) -->
+  <div id="math-modal" class="overlay-backdrop hidden">
+    <div class="modal-card modal-math">
+      <h2 class="modal-title" style="color:#168a5c;">🧮 球球数学能量站</h2>
+
+      <div class="math-mode-row">
+        <button class="math-mode-btn active" data-mode="mixed">🎲 混合挑战</button>
+        <button class="math-mode-btn" data-mode="addsub">➕➖ 200以内加减</button>
+        <button class="math-mode-btn" data-mode="mul">✖️ 九九乘法</button>
+      </div>
+
+      <div class="math-stats-bar">
+        <span>⭐ 积分：<strong id="math-points">80</strong></span>
+        <span>✅ 已答对：<strong id="math-correct">0</strong> 题</span>
+        <span class="streak-chip">🔥 连对 <strong id="math-streak">0</strong></span>
+      </div>
+
+      <div class="math-question-box">
+        <div class="math-q-top">
+          <span id="math-q-tag" class="math-q-tag">✖️ 九九乘法</span>
+          <span id="math-q-reward" class="math-q-reward">答对 +20 ⭐</span>
+        </div>
+        <div id="math-q-text" class="math-q-text">7 × 8 = ?</div>
+        <div id="math-input-display" class="math-input-display empty">请输入答案</div>
+        <div id="math-feedback" class="math-feedback"></div>
+      </div>
+
+      <div class="math-keypad">
+        <button class="kp-btn" data-key="1">1</button>
+        <button class="kp-btn" data-key="2">2</button>
+        <button class="kp-btn" data-key="3">3</button>
+        <button class="kp-btn" data-key="4">4</button>
+        <button class="kp-btn" data-key="5">5</button>
+        <button class="kp-btn" data-key="6">6</button>
+        <button class="kp-btn" data-key="7">7</button>
+        <button class="kp-btn" data-key="8">8</button>
+        <button class="kp-btn" data-key="9">9</button>
+        <button class="kp-btn kp-del" data-key="del">⌫ 删</button>
+        <button class="kp-btn" data-key="0">0</button>
+        <button class="kp-btn kp-ok" data-key="ok">✅ 确定</button>
+      </div>
+
+      <div class="btn-row" style="margin-top:12px;">
+        <button id="btn-math-goto-shop" class="btn-big btn-secondary">🏪 去商城兑换</button>
+        <button id="btn-close-math" class="btn-big btn-primary">返回游戏</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scripts -->
+  <script src="vendor/three.min.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/textures.js"></script>
+  <script src="js/levels.js"></script>
+  <script src="js/models.js"></script>
+  <script src="js/effects.js"></script>
+  <script src="js/game.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
