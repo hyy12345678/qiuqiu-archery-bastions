@@ -325,6 +325,7 @@ body {
 }
 
 .merge-slot {
+  position: relative;
   height: 70px;
   border-radius: 16px;
   border: 2.5px dashed rgba(255, 255, 255, 0.32);
@@ -335,8 +336,72 @@ body {
   justify-content: center;
   gap: 2px;
   cursor: pointer;
+  overflow: hidden;
   transition: transform 0.12s ease, border-color 0.15s ease, box-shadow 0.15s ease;
   color: #ffffff;
+}
+.merge-slot.filled::before,
+.skill-btn::before,
+.btn-big::before {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 6px;
+  right: 6px;
+  height: 36%;
+  border-radius: 12px 12px 24px 24px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.3) 0%, rgba(255, 255, 255, 0) 100%);
+  pointer-events: none;
+}
+.merge-slot.can-merge {
+  border-color: #ffe264;
+  box-shadow: 0 0 12px rgba(255, 226, 100, 0.52), 0 4px 0 rgba(10, 20, 42, 0.65);
+}
+.ms-merge-dot {
+  position: absolute;
+  top: 3px;
+  right: 4px;
+  font-size: 9.5px;
+  font-weight: 900;
+  color: #542d00;
+  background: #ffe14d;
+  padding: 0 4px;
+  border-radius: 999px;
+  line-height: 1.35;
+}
+
+/* Boss Entrance Cartoon Ribbon */
+.boss-ribbon {
+  position: fixed;
+  top: 40%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  padding: 14px 36px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ff4757 0%, #b8142a 100%);
+  border: 4px solid #ffe264;
+  box-shadow: 0 14px 36px rgba(140, 12, 30, 0.55), 0 0 0 6px rgba(255, 226, 100, 0.25);
+  color: #ffffff;
+  font-size: 28px;
+  font-weight: 900;
+  letter-spacing: 1px;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  z-index: 35;
+  pointer-events: none;
+  text-shadow: 0 3px 0 rgba(90, 0, 12, 0.5);
+  animation: bossRibbonIn 2.4s cubic-bezier(0.2, 0.9, 0.3, 1) forwards;
+}
+.boss-ribbon.hidden {
+  display: none;
+}
+@keyframes bossRibbonIn {
+  0% { opacity: 1; transform: translate(-50%, -50%) scale(0.65); }
+  14% { opacity: 1; transform: translate(-50%, -50%) scale(1.06); }
+  24% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  82% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -70%) scale(0.95); }
 }
 .merge-slot.filled {
   border-style: solid;
@@ -1078,6 +1143,8 @@ body {
 }
 
 .btn-big {
+  position: relative;
+  overflow: hidden;
   flex: 1 1 160px;
   padding: 14px 20px;
   border-radius: 18px;

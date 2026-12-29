@@ -108,10 +108,9 @@
     archers.push({ x: -10.6, y: baseY + 2.2, z: -0.6, role: 'archer' });
 
     if (tiers >= 2) {
-      // Rear tall tower
-      blocks.push(block(-12.0, baseY + 2.2, 3.0, 2.8, 'stone', { d: 3.2 }));
-      blocks.push(block(-10.75, baseY + 5.0, 0.55, 0.65, trimType, { d: 3.1 }));
-      ladders.push({ x: -10.4, y: baseY + 2.2, h: 2.85, z: 1.35, side: 'right' });
+      // Iconic cylindrical Round Stone Watchtower for Thor!
+      blocks.push(block(-12.0, baseY + 2.2, 2.8, 2.8, 'round_tower', { d: 2.8 }));
+      ladders.push({ x: -10.55, y: baseY + 2.2, h: 2.85, z: 1.25, side: 'right' });
 
       if (hasThor) {
         archers.push({ x: -12.0, y: baseY + 5.0, z: -0.15, role: 'thor' });
@@ -169,8 +168,7 @@
         const redBlocks = [
           block(10.2, 2.0, 5.8, 2.2, 'stone', { d: 3.6 }),
           block(7.6, 4.2, 0.55, 0.65, 'merlon', { d: 3.4 }),
-          block(11.7, 4.2, 2.8, 2.5, 'stone', { d: 3.2 }),
-          block(10.55, 6.7, 0.55, 0.6, 'merlon', { d: 3.1 })
+          block(11.7, 4.2, 2.7, 2.5, 'round_tower', { d: 2.7 })
         ];
         const redArchers = [
           { x: 8.6, y: 4.2, z: 0.45, hp: 55, role: 'archer' },
@@ -220,8 +218,7 @@
           block(10.8, 2.0, 6.6, 2.2, 'stone', { d: 3.6 }),
           block(7.0, 2.0, 0.9, 3.4, 'wood_wall', { d: 3.4, hp: 60 }),
           block(9.2, 4.2, 2.4, 2.1, 'wood', { d: 3.2, hp: 70 }),
-          block(12.5, 4.2, 3.0, 3.3, 'stone', { d: 3.3 }),
-          block(11.25, 7.5, 0.55, 0.65, 'merlon', { d: 3.2 })
+          block(12.5, 4.2, 2.9, 3.3, 'round_tower', { d: 2.9 })
         ];
         const redArchers = [
           { x: 8.1, y: 4.2, z: 0.45, hp: 60, role: 'archer' },
@@ -269,7 +266,7 @@
       aiPowerJitter: 0.09,
       extraProps: [
         { kind: 'cactus', x: -14.8, y: 2.0, z: -2.3, s: 1.1 },
-        { kind: 'cactus', x: 15.6, y: 2.0, z: -2.1, s: 1.15 },
+        { kind: 'obelisk', x: 15.8, y: 2.0, z: -2.2, s: 1.15 },
         { kind: 'rock', x: 5.8, y: 2.0, z: 2.3, s: 0.8 }
       ],
       build: function () {
@@ -389,8 +386,8 @@
       aiErrorDeg: 3.6,
       aiPowerJitter: 0.08,
       extraProps: [
-        { kind: 'cactus', x: -15.3, y: 2.2, z: -2.2, s: 1.15 },
-        { kind: 'cactus', x: 16.4, y: 2.2, z: -2.3, s: 1.1 }
+        { kind: 'obelisk', x: -15.3, y: 2.2, z: -2.2, s: 1.15 },
+        { kind: 'obelisk', x: 16.4, y: 2.2, z: -2.3, s: 1.25 }
       ],
       build: function () {
         const blue = makeBlueCastle(2.2, 3, true, true, 'desert');
@@ -461,8 +458,7 @@
         const redBlocks = [
           block(10.6, y0, 4.4, 2.4, 'stone', { d: 3.6 }),
           block(8.7, y0 + 2.4, 0.55, 0.65, 'merlon', { d: 3.4 }),
-          block(13.2, y0, 3.4, 5.2, 'stone_dark', { d: 3.6 }),
-          block(11.75, y0 + 5.2, 0.55, 0.65, 'merlon', { d: 3.4 })
+          block(13.2, y0, 3.3, 5.2, 'round_tower', { d: 3.3 })
         ];
         const ships = [{ x: 2.6, z: 0.0 }]; // Viking Longship floating in the sea gap!
         const redArchers = [
@@ -711,8 +707,7 @@
           block(11.3, y0, 2.8, 4.5, 'wood', { d: 3.4, hp: 110 }),
           block(10.1, y0 + 4.5, 0.55, 0.8, 'wood_wall', { d: 3.2, hp: 80 }),
           block(14.5, y0, 4.6, 5.0, 'stone_dark', { d: 3.9 }),
-          block(14.8, y0 + 5.0, 3.6, 3.4, 'stone', { d: 3.6 }),
-          block(13.3, y0 + 8.4, 0.6, 0.7, 'merlon', { d: 3.5 })
+          block(14.8, y0 + 5.0, 3.4, 3.4, 'round_tower', { d: 3.4 })
         ];
         const ships = [{ x: 1.8, z: 0.0 }];
         const redArchers = [

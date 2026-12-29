@@ -127,6 +127,12 @@
       const roster = latestState.roster || [];
       mergeGrid.innerHTML = '';
 
+      // Count each tier so mergeable pairs light up with a helpful "可合" badge!
+      const tierCounts = {};
+      roster.forEach((t) => {
+        if (t && t < 4) tierCounts[t] = (tierCounts[t] || 0) + 1;
+      });
+
       for (let i = 0; i < 6; i++) {
         const tier = roster[i];
         const cell = document.createElement('button');
@@ -135,9 +141,15 @@
 
         if (tier) {
           const info = ArcherTiers[tier] || ArcherTiers[1];
-          cell.className = 'merge-slot filled tier-' + tier + (selectedSlotIdx === i ? ' selected' : '');
+          const canMerge = tier < 4 && tierCounts[tier] >= 2;
+          cell.className =
+            'merge-slot filled tier-' +
+            tier +
+            (canMerge ? ' can-merge' : '') +
+            (selectedSlotIdx === i ? ' selected' : '');
           cell.draggable = true;
           cell.innerHTML =
+            (canMerge ? '<span class="ms-merge-dot">可合</span>' : '') +
             '<span class="ms-icon">' +
             info.icon +
             '</span><span class="ms-lv">Lv.' +
@@ -397,7 +409,25 @@
       game.startGame();
     });
 
-    btnBeginBattle.addEventListener('click', () => game.beginBattle());
+    let bossRibbonTimer = null;
+    function flashBossRibbon(levelName) {
+      const el = document.getElementById('boss-ribbon');
+      const txt = document.getElementById('boss-ribbon-text');
+      if (!el || !txt) return;
+      txt.textContent = levelName + ' · BOSS 降临！';
+      el.classList.remove('hidden');
+      // Restart CSS animation cleanly
+      void el.offsetWidth;
+      clearTimeout(bossRibbonTimer);
+      bossRibbonTimer = setTimeout(() => el.classList.add('hidden'), 2450);
+    }
+
+    btnBeginBattle.addEventListener('click', function () {
+      game.beginBattle();
+      if (latestState && latestState.levelData && latestState.levelData.isBoss) {
+        flashBossRibbon(latestState.levelData.name.replace('👑 ', ''));
+      }
+    });
 
     btnPrepRecruit.addEventListener('click', function () {
       const res = game.recruitArcher(1, 40);

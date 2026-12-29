@@ -37,26 +37,42 @@
     }
 
     _initTrajectoryDots(count) {
+      this.trajectoryOutlines = [];
       for (let i = 0; i < count; i++) {
         const t = i / count;
-        // Bold crisp white dots matching Archery Bastions aiming arc
-        const radius = 0.34 * (1 - t * 0.38);
+        const radius = 0.32 * (1 - t * 0.36);
+
+        // Soft dark contrast halo behind each dot so white dots pop vividly on Snow & Desert skies!
+        const haloMat = new THREE.MeshBasicMaterial({
+          color: 0x10284d,
+          transparent: true,
+          opacity: 0.42 * (1 - t * 0.45),
+          depthWrite: false
+        });
+        const halo = new THREE.Mesh(this.geoSphere, haloMat);
+        halo.scale.setScalar(radius * 1.38);
+        halo.visible = false;
+        this.trajectoryGroup.add(halo);
+        this.trajectoryOutlines.push(halo);
+
         const mat = new THREE.MeshBasicMaterial({
           color: 0xffffff,
           transparent: true,
-          opacity: 0.96 * (1 - t * 0.42)
+          opacity: 0.98 * (1 - t * 0.38)
         });
         const dot = new THREE.Mesh(this.geoSphere, mat);
         dot.scale.setScalar(radius);
+        dot.userData.baseRadius = radius;
         dot.visible = false;
         this.trajectoryGroup.add(dot);
         this.trajectoryDots.push(dot);
       }
     }
 
-    /** Render first ~78% of parabolic trajectory as bold glowing white dots (wind-accurate!) */
-    updateTrajectory(origin, vx, vy, gravity, colorHex, windAccel) {
+    /** Render first ~80% of parabolic trajectory as high-contrast animated dots (wind-accurate!) */
+    updateTrajectory(origin, vx, vy, gravity, colorHex, windAccel, time) {
       const wind = windAccel || 0;
+      const now = time || 0;
       const disc = Math.max(0, vy * vy + 2 * gravity * Math.max(2, origin.y - 1.5));
       const fullFlightTime = Math.max(0.95, (vy + Math.sqrt(disc)) / gravity);
       const previewTime = fullFlightTime * 0.8;
@@ -64,22 +80,36 @@
       const count = this.trajectoryDots.length;
       for (let i = 0; i < count; i++) {
         const dot = this.trajectoryDots[i];
+        const halo = this.trajectoryOutlines[i];
         const t = ((i + 0.55) / count) * previewTime;
         const px = origin.x + vx * t + 0.5 * wind * t * t;
         const py = origin.y + vy * t - 0.5 * gravity * t * t;
         if (py < 0.2) {
           dot.visible = false;
+          if (halo) halo.visible = false;
           continue;
         }
+        const wave = 1 + 0.16 * Math.sin(now * 9 - i * 0.55);
+        const r = dot.userData.baseRadius * wave;
         dot.visible = true;
         dot.position.set(px, py, origin.z + 0.25);
+        dot.scale.setScalar(r);
         dot.material.color.setHex(colorHex || 0xffffff);
+
+        if (halo) {
+          halo.visible = true;
+          halo.position.set(px, py, origin.z + 0.18);
+          halo.scale.setScalar(r * 1.38);
+        }
       }
     }
 
     hideTrajectory() {
       for (let i = 0; i < this.trajectoryDots.length; i++) {
         this.trajectoryDots[i].visible = false;
+        if (this.trajectoryOutlines && this.trajectoryOutlines[i]) {
+          this.trajectoryOutlines[i].visible = false;
+        }
       }
     }
 
@@ -164,8 +194,20 @@
       }
     }
 
-    /** Spawn bright headshot star burst */
+    /** Spawn bright headshot star burst + punchy cartoon impact flash */
     spawnHeadshotBurst(pos) {
+      this._spawnShockwave(pos, 0xffe433, 2.8, 0.34);
+      this._spawnParticle({
+        geo: this.geoOcta,
+        color: 0xffffff,
+        pos: pos,
+        vel: new THREE.Vector3(0, 0.5, 0),
+        size: 0.72,
+        life: 0.16,
+        gravity: 0,
+        grow: 0.9,
+        spin: 18
+      });
       for (let i = 0; i < 12; i++) {
         const angle = (i / 12) * Math.PI * 2;
         const speed = 4.5 + Math.random() * 3.5;
@@ -182,6 +224,44 @@
           life: 0.65,
           gravity: 9,
           spin: 12
+        });
+      }
+    }
+
+    /** Ambient biome atmosphere particle (falling snowflakes, rising embers, sunlit dust) */
+    spawnAmbientBiomeParticle(biomeKey) {
+      if (this.particles.length > 75) return;
+      if (biomeKey === 'snow') {
+        this._spawnParticle({
+          geo: this.geoOcta,
+          color: 0xffffff,
+          pos: new THREE.Vector3(-18 + Math.random() * 40, 15 + Math.random() * 5, -10 + Math.random() * 18),
+          vel: new THREE.Vector3(-0.8 + Math.random() * 1.6, -1.6 - Math.random() * 1.2, (Math.random() - 0.5) * 0.8),
+          size: 0.14 + Math.random() * 0.1,
+          life: 3.4,
+          gravity: 0,
+          spin: 3
+        });
+      } else if (biomeKey === 'volcano') {
+        this._spawnParticle({
+          geo: this.geoOcta,
+          color: Math.random() > 0.4 ? 0xff7b24 : 0xffe44d,
+          pos: new THREE.Vector3(-16 + Math.random() * 38, 0.5 + Math.random() * 2, -9 + Math.random() * 16),
+          vel: new THREE.Vector3((Math.random() - 0.5) * 1.8, 2.2 + Math.random() * 2.2, (Math.random() - 0.5) * 1.2),
+          size: 0.12 + Math.random() * 0.09,
+          life: 2.4,
+          gravity: -0.4,
+          spin: 6
+        });
+      } else if (biomeKey === 'desert') {
+        this._spawnParticle({
+          geo: this.geoSphere,
+          color: 0xffe69c,
+          pos: new THREE.Vector3(-16 + Math.random() * 34, 2.5 + Math.random() * 8, -8 + Math.random() * 14),
+          vel: new THREE.Vector3(2.2 + Math.random() * 1.8, 0.25 + Math.random() * 0.4, (Math.random() - 0.5) * 0.6),
+          size: 0.1,
+          life: 2.0,
+          gravity: 0
         });
       }
     }

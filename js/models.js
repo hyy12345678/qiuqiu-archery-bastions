@@ -126,7 +126,15 @@
     distantHill: new THREE.MeshStandardMaterial({ color: 0x49bf7a, roughness: 0.9, flatShading: true }),
     ocean: new THREE.MeshStandardMaterial({ color: 0x2692f5, roughness: 0.28, metalness: 0.1 }),
     sunCore: new THREE.MeshBasicMaterial({ color: 0xfff39e }),
-    sunHalo: new THREE.MeshBasicMaterial({ color: 0xffe670, transparent: true, opacity: 0.28 })
+    sunHalo: new THREE.MeshBasicMaterial({ color: 0xffe670, transparent: true, opacity: 0.28 }),
+    contactShadow: new THREE.MeshBasicMaterial({ color: 0x10203a, transparent: true, opacity: 0.28, depthWrite: false }),
+    iceberg: new THREE.MeshStandardMaterial({ color: 0xdff4ff, roughness: 0.35, flatShading: true }),
+    lavaGlow: new THREE.MeshBasicMaterial({ color: 0xff621a, transparent: true, opacity: 0.78 }),
+    flowerYellow: new THREE.MeshBasicMaterial({ color: 0xffe44d }),
+    flowerPink: new THREE.MeshBasicMaterial({ color: 0xff7eb3 }),
+    flowerWhite: new THREE.MeshBasicMaterial({ color: 0xffffff }),
+    redCape: new THREE.MeshStandardMaterial({ color: 0xc9142b, roughness: 0.5, side: THREE.DoubleSide }),
+    obeliskSand: new THREE.MeshStandardMaterial({ color: 0xebd09a, roughness: 0.75, flatShading: true })
   };
 
   Object.keys(SharedMats).forEach((k) => {
@@ -175,6 +183,48 @@
       skyDome.material.needsUpdate = true;
       if (oldMap) oldMap.dispose();
     }
+  }
+
+  /**
+   * Scale BoxGeometry UVs proportionally to world dimensions (w, h, d)
+   * so stone bricks and wooden planks NEVER stretch or squish!
+   */
+  function scaleBoxUVs(geo, w, h, d, tileSize) {
+    const t = tileSize || 2.4;
+    const uv = geo.attributes.uv;
+    // BoxGeometry face order: +X (d,h), -X (d,h), +Y (w,d), -Y (w,d), +Z (w,h), -Z (w,h)
+    const faceDims = [
+      [d, h],
+      [d, h],
+      [w, d],
+      [w, d],
+      [w, h],
+      [w, h]
+    ];
+    for (let f = 0; f < 6; f++) {
+      const sx = Math.max(0.5, faceDims[f][0] / t);
+      const sy = Math.max(0.5, faceDims[f][1] / t);
+      for (let v = 0; v < 4; v++) {
+        const idx = f * 4 + v;
+        uv.setXY(idx, uv.getX(idx) * sx, uv.getY(idx) * sy);
+      }
+    }
+    uv.needsUpdate = true;
+    return geo;
+  }
+
+  /** Scale CylinderGeometry side UVs cleanly for round stone towers */
+  function scaleCylinderUVs(geo, radius, height, tileSize) {
+    const t = tileSize || 2.4;
+    const circ = 2 * Math.PI * radius;
+    const sx = Math.max(1, Math.round(circ / t));
+    const sy = Math.max(0.75, height / t);
+    const uv = geo.attributes.uv;
+    for (let i = 0; i < uv.count; i++) {
+      uv.setXY(i, uv.getX(i) * sx, uv.getY(i) * sy);
+    }
+    uv.needsUpdate = true;
+    return geo;
   }
 
   function disposeObject3D(obj) {
@@ -286,15 +336,93 @@
     ledgeCap.receiveShadow = true;
     group.add(ledgeCliff, ledgeCap);
 
-    // Bright white shoreline foam ring
+    // Bright white shoreline foam ring (animated gentle breathing pulse!)
     const foamGeo = new THREE.RingGeometry(0.96, 1.15, 16);
     foamGeo.rotateX(-Math.PI / 2);
     foamGeo.scale(rx, 1, rz);
     const foam = new THREE.Mesh(foamGeo, SharedMats.foam);
     foam.position.set(x, 0.08, 0);
     group.add(foam);
+    group.userData.foam = foam;
+
+    // Cute meadow wildflowers clustered near island edges (visible on Meadow islands)
+    if (cfg.addFlowers) {
+      const flowerMats = [SharedMats.flowerYellow, SharedMats.flowerPink, SharedMats.flowerWhite];
+      const fGeo = new THREE.OctahedronGeometry(0.14, 0);
+      fGeo.userData.shared = true;
+      for (let i = 0; i < 9; i++) {
+        const a = (i / 9) * Math.PI * 2 + 0.3;
+        const fr = 0.72 + (i % 3) * 0.07;
+        const f = new THREE.Mesh(fGeo, flowerMats[i % flowerMats.length]);
+        f.position.set(x + Math.cos(a) * rx * fr, y + 0.08, Math.sin(a) * rz * fr);
+        group.add(f);
+      }
+    }
 
     return group;
+  }
+
+  /** Desert decorative sandstone obelisk with golden capstone */
+  function createObelisk(x, y, z, scale) {
+    const group = new THREE.Group();
+    const s = scale || 1;
+    const base = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.35, 0.95), SharedMats.obeliskSand);
+    base.position.y = 0.175;
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.42, 2.3, 4), SharedMats.obeliskSand);
+    shaft.rotation.y = Math.PI / 4;
+    shaft.position.y = 1.48;
+    shaft.castShadow = true;
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.48, 4), SharedMats.gold);
+    tip.rotation.y = Math.PI / 4;
+    tip.position.y = 2.86;
+    group.add(base, shaft, tip);
+    group.position.set(x, y, z);
+    group.scale.setScalar(s);
+    return group;
+  }
+
+  /** Floating low-poly Arctic Iceberg for Snow biome */
+  function createIceberg(x, z, scale) {
+    const group = new THREE.Group();
+    const s = scale || 1;
+    const m1 = new THREE.Mesh(new THREE.DodecahedronGeometry(1.5, 0), SharedMats.iceberg);
+    m1.scale.set(1.4, 0.62, 1.1);
+    m1.position.y = 0.35;
+    const m2 = new THREE.Mesh(new THREE.ConeGeometry(0.85, 1.5, 5), SharedMats.snowLeaf);
+    m2.position.set(0.45, 1.0, -0.2);
+    group.add(m1, m2);
+    group.position.set(x, 0, z);
+    group.scale.setScalar(s);
+    group.userData.phase = Math.random() * Math.PI * 2;
+    return group;
+  }
+
+  /** Cute low-poly gliding Seagull circling high above Meadow islands */
+  function createSeagull(cx, y, cz, radius) {
+    const group = new THREE.Group();
+    const wingGeo = new THREE.BoxGeometry(0.75, 0.06, 0.22);
+    wingGeo.userData.shared = true;
+    const leftW = new THREE.Mesh(wingGeo, SharedMats.cloud);
+    leftW.position.x = -0.36;
+    const rightW = new THREE.Mesh(wingGeo, SharedMats.cloud);
+    rightW.position.x = 0.36;
+    const leftPivot = new THREE.Group();
+    leftPivot.add(leftW);
+    const rightPivot = new THREE.Group();
+    rightPivot.add(rightW);
+    group.add(leftPivot, rightPivot);
+    return {
+      group,
+      leftPivot,
+      rightPivot,
+      cx,
+      y,
+      cz,
+      radius: radius || 12,
+      angle: Math.random() * Math.PI * 2,
+      speed: 0.28 + Math.random() * 0.16,
+      flapPhase: Math.random() * Math.PI * 2
+    };
   }
 
   /** Cute round clustered cartoon lollipop tree (straight from ss_9.jpg!) */
@@ -445,6 +573,9 @@
 
   function createTntBarrel(cfg) {
     const group = new THREE.Group();
+    const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.56, 12), SharedMats.contactShadow);
+    shadow.rotation.x = -Math.PI / 2;
+    shadow.position.y = 0.04;
     const body = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.42, 1.15, 12), SharedMats.tntRed);
     body.position.y = 0.58;
     body.castShadow = true;
@@ -456,7 +587,7 @@
     bandBot.position.y = 0.22;
     const spark = new THREE.Mesh(new THREE.OctahedronGeometry(0.17, 0), SharedMats.flameInner);
     spark.position.y = 1.28;
-    group.add(body, bandTop, bandMid, bandBot, spark);
+    group.add(shadow, body, bandTop, bandMid, bandBot, spark);
     group.position.set(cfg.x, cfg.y, cfg.z || 0);
     return { group, spark, x: cfg.x, y: cfg.y, z: cfg.z || 0, exploded: false, radius: 0.65 };
   }
@@ -522,10 +653,57 @@
     const mainMat = destructible ? baseMat.clone() : baseMat;
     if (destructible) mainMat.userData.shared = false;
 
-    const mainMesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mainMat);
-    mainMesh.castShadow = true;
-    mainMesh.receiveShadow = true;
-    group.add(mainMesh);
+    if (type === 'round_tower') {
+      // Iconic Archery Bastions cylindrical medieval stone watchtower (like ss_9.jpg & gp_0.jpg!)
+      const r = Math.max(w, d) * 0.48;
+      const trimMat = cfg.goldSkin ? SharedMats.gold : SharedMats.stoneTrim;
+      const cylGeo = scaleCylinderUVs(new THREE.CylinderGeometry(r, r * 1.04, h, 16), r, h, 2.3);
+      const cyl = new THREE.Mesh(cylGeo, mainMat);
+      cyl.castShadow = true;
+      cyl.receiveShadow = true;
+      group.add(cyl);
+
+      // Molded circular stone base ring & upper corbel rim
+      const baseRing = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.1, r * 1.14, 0.26, 16), trimMat);
+      baseRing.position.y = -h / 2 + 0.13;
+      const topRim = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.12, r * 1.04, 0.34, 16), trimMat);
+      topRim.position.y = h / 2 - 0.17;
+      topRim.castShadow = true;
+      topRim.receiveShadow = true;
+      group.add(baseRing, topRim);
+
+      // Circular warm wooden deck on top!
+      const deck = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.94, r * 0.94, 0.08, 16), SharedMats.woodDeck);
+      deck.position.y = h / 2 + 0.02;
+      deck.receiveShadow = true;
+      group.add(deck);
+
+      // Ring of 8 chunky medieval crenellation battlements around top rim!
+      for (let i = 0; i < 8; i++) {
+        const ang = (i / 8) * Math.PI * 2;
+        const mTooth = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.48, 0.44), trimMat);
+        mTooth.position.set(Math.cos(ang) * (r * 0.96), h / 2 + 0.22, Math.sin(ang) * (r * 0.96));
+        mTooth.rotation.y = -ang;
+        mTooth.castShadow = true;
+        group.add(mTooth);
+      }
+
+      // Hanging Heraldic Team Banner facing the battlefield
+      const bannerFaceX = isBlueSide ? r + 0.06 : -r - 0.06;
+      const banner = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.95, 1.45),
+        isBlueSide ? SharedMats.bannerBlue : SharedMats.bannerRed
+      );
+      banner.position.set(bannerFaceX, 0.05, 0);
+      banner.rotation.y = isBlueSide ? Math.PI / 2 : -Math.PI / 2;
+      group.add(banner);
+    } else {
+      const boxGeo = scaleBoxUVs(new THREE.BoxGeometry(w, h, d), w, h, d, type.indexOf('wood') >= 0 ? 2.2 : 2.5);
+      const mainMesh = new THREE.Mesh(boxGeo, mainMat);
+      mainMesh.castShadow = true;
+      mainMesh.receiveShadow = true;
+      group.add(mainMesh);
+    }
 
     if (type === 'stone' || type === 'stone_dark') {
       const trimMat = cfg.goldSkin ? SharedMats.gold : SharedMats.stoneTrim;
@@ -768,6 +946,14 @@
     const visual = new THREE.Group();
     root.add(visual);
 
+    // Soft circular ground contact shadow (keeps every character solidly grounded on castle decks!)
+    if (!isBalloon) {
+      const cShadow = new THREE.Mesh(new THREE.CircleGeometry(0.46, 12), SharedMats.contactShadow);
+      cShadow.rotation.x = -Math.PI / 2;
+      cShadow.position.y = 0.04;
+      visual.add(cShadow);
+    }
+
     let baseBody = team === 'blue' ? SharedMats.blueBody : SharedMats.redBody;
     if (isWizard) baseBody = SharedMats.wizardRobe;
     else if (team === 'blue' && role === 'archer' && tier === 3) baseBody = SharedMats.gold;
@@ -890,6 +1076,15 @@
       hammerMesh.position.set(0.62, 0.28, 0.28);
       aimPivot.add(hammerMesh);
 
+      // Orbiting electric spark around Mjolnir so Thor always feels mythic!
+      const sparkPivot = new THREE.Group();
+      sparkPivot.position.set(0.62, 0.72, 0.28);
+      const miniSpark = new THREE.Mesh(new THREE.OctahedronGeometry(0.11, 0), SharedMats.thorGlow);
+      miniSpark.position.x = 0.42;
+      sparkPivot.add(miniSpark);
+      aimPivot.add(sparkPivot);
+      aimPivot.userData.heroOrb = sparkPivot;
+
       const auraMat = new THREE.MeshBasicMaterial({
         color: 0x45f3ff,
         transparent: true,
@@ -923,6 +1118,17 @@
       crystal.position.set(0.6, 0.94, 0.28);
       aimPivot.add(staff, crystal);
 
+      // Gently orbiting frost shard around the Ice Wizard's staff crystal!
+      const orbPivot = new THREE.Group();
+      orbPivot.position.set(0.6, 0.94, 0.28);
+      const shard1 = new THREE.Mesh(new THREE.OctahedronGeometry(0.09, 0), SharedMats.wizardFrost);
+      shard1.position.x = 0.36;
+      const shard2 = shard1.clone();
+      shard2.position.x = -0.36;
+      orbPivot.add(shard1, shard2);
+      aimPivot.add(orbPivot);
+      aimPivot.userData.heroOrb = orbPivot;
+
       const auraMat = new THREE.MeshBasicMaterial({
         color: 0x9cf7ff,
         transparent: true,
@@ -946,9 +1152,24 @@
           spike.position.set(Math.cos(ang) * 0.28, 0.5, Math.sin(ang) * 0.28);
           headGroup.add(spike);
         }
+        // Glowing golden Boss eyes + golden shoulder pauldrons + crimson royal cape!
+        const bEyeGeo = new THREE.SphereGeometry(0.06, 8, 8);
+        const bEyeL = new THREE.Mesh(bEyeGeo, SharedMats.flameInner);
+        bEyeL.position.set(0.32, 0.04, -0.12);
+        const bEyeR = bEyeL.clone();
+        bEyeR.position.z = 0.12;
+        headGroup.add(bEyeL, bEyeR);
+
+        [-0.38, 0.38].forEach((pz) => {
+          const pauldron = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), SharedMats.gold);
+          pauldron.position.set(0, 1.24, pz);
+          visual.add(pauldron);
+        });
         const medal = new THREE.Mesh(new THREE.OctahedronGeometry(0.17, 0), SharedMats.gold);
         medal.position.set(0.32, 0.96, 0);
         visual.add(medal);
+        capeMesh = createFlowingCape(SharedMats.redCape);
+        visual.add(capeMesh);
       } else if (team === 'blue' && role === 'archer' && tier >= 4) {
         // Lv.4 皇家神箭王: Shiny Crown + Flowing Sculpted Royal Cape!
         const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.31, 0.24, 14), SharedMats.gold);
@@ -1257,6 +1478,9 @@
     createIsland,
     createTree,
     createCactus,
+    createObelisk,
+    createIceberg,
+    createSeagull,
     createRock,
     createCloud,
     createSun,

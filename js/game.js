@@ -45,6 +45,11 @@
       this.flags = [];
       this.tntBarrels = [];
       this.ships = [];
+      this.icebergs = [];
+      this.seagulls = [];
+      this.islandFoams = [];
+      this.ambientTimer = 0;
+      this.currentBiomeKey = 'meadow';
       this.blueUnits = [];
       this.redUnits = [];
       this.projectiles = [];
@@ -207,6 +212,9 @@
       this.flags.length = 0;
       this.tntBarrels.length = 0;
       this.ships.length = 0;
+      this.icebergs.length = 0;
+      this.seagulls.length = 0;
+      this.islandFoams.length = 0;
       this.blueUnits.length = 0;
       this.redUnits.length = 0;
       this.isDragging = false;
@@ -318,19 +326,58 @@
       const biomeKey = levelDef.biome || 'meadow';
       const biome = Biomes[biomeKey] || Biomes.meadow;
       this.currentBiome = biome;
+      this.currentBiomeKey = biomeKey;
       Models.applyBiome(biome, biomeKey, this.skyDome);
       this.scene.background.setHex(biome.sky);
       this.scene.fog.color.setHex(biome.fog);
 
+      // Update ocean streak material (lava glow on volcano, white sea foam elsewhere!)
+      if (this.ocean && this.ocean.userData.streaks) {
+        const streakMat = biomeKey === 'volcano' ? Models.SharedMats.lavaGlow : Models.SharedMats.foam;
+        this.ocean.userData.streaks.forEach((st) => {
+          st.material = streakMat;
+          st.visible = !biome.isDesert;
+        });
+      }
+
       this.levelGroup = new THREE.Group();
       this.scene.add(this.levelGroup);
 
-      this.levelGroup.add(Models.createIsland(levelDef.blueIsland));
-      this.levelGroup.add(Models.createIsland(levelDef.redIsland));
+      const isMeadow = biomeKey === 'meadow';
+      const blueIslMesh = Models.createIsland(Object.assign({ addFlowers: isMeadow }, levelDef.blueIsland));
+      const redIslMesh = Models.createIsland(Object.assign({ addFlowers: isMeadow }, levelDef.redIsland));
+      this.levelGroup.add(blueIslMesh, redIslMesh);
+      if (blueIslMesh.userData.foam) this.islandFoams.push(blueIslMesh.userData.foam);
+      if (redIslMesh.userData.foam) this.islandFoams.push(redIslMesh.userData.foam);
+
+      // Living biome atmospheric props (seagulls in Meadow, icebergs in Snow!)
+      if (isMeadow) {
+        [
+          [0, 14.5, -8, 13],
+          [8, 16.2, -12, 11],
+          [-6, 15.4, -10, 14]
+        ].forEach((g) => {
+          const gull = Models.createSeagull(g[0], g[1], g[2], g[3]);
+          this.levelGroup.add(gull.group);
+          this.seagulls.push(gull);
+        });
+      } else if (biomeKey === 'snow') {
+        [
+          [-1, -11, 1.15],
+          [4, 11, 0.95],
+          [-16, -12, 1.25],
+          [18, 12, 1.1]
+        ].forEach((ib) => {
+          const berg = Models.createIceberg(ib[0], ib[1], ib[2]);
+          this.levelGroup.add(berg);
+          this.icebergs.push(berg);
+        });
+      }
 
       (levelDef.extraProps || []).forEach((p) => {
         if (p.kind === 'tree') this.levelGroup.add(Models.createTree(p.x, p.y, p.z, p.s, biome.isSnow));
         else if (p.kind === 'cactus') this.levelGroup.add(Models.createCactus(p.x, p.y, p.z, p.s));
+        else if (p.kind === 'obelisk') this.levelGroup.add(Models.createObelisk(p.x, p.y, p.z, p.s));
         else if (p.kind === 'rock') this.levelGroup.add(Models.createRock(p.x, p.y, p.z, p.s));
       });
 
@@ -634,6 +681,12 @@
         this.effects.hideTrajectory();
         if (this.ui.onDragUpdate) this.ui.onDragUpdate({ active: false });
 
+        // Reset archer notched arrow tension on release
+        this.blueUnits.forEach((u) => {
+          const notched = u.aimPivot && u.aimPivot.userData && u.aimPivot.userData.notchedArrow;
+          if (notched) notched.position.x = 0.5;
+        });
+
         if (this.aimValid && this.state === 'PLAYER_AIM') {
           this._firePlayerVolley();
         }
@@ -715,7 +768,7 @@
             : this.selectedSkill === 'firework'
             ? 0xff7ae5
             : 0xffffff;
-        this.effects.updateTrajectory(origin, vx, vy, GRAVITY, dotColor, this.windAccel);
+        this.effects.updateTrajectory(origin, vx, vy, GRAVITY, dotColor, this.windAccel, this.clockTime);
       }
 
       this.blueUnits.forEach((u) => {
@@ -726,6 +779,11 @@
           if (u.role === 'wizard') u.aimPivot.rotation.z = this.aimAngle - 0.2;
         } else if (u.role === 'archer') {
           u.aimPivot.rotation.z = this.aimAngle;
+          // Live arrow pullback animation scaled by draw tension!
+          const notched = u.aimPivot.userData && u.aimPivot.userData.notchedArrow;
+          if (notched) {
+            notched.position.x = 0.5 - this.aimPower * 0.24;
+          }
         }
       });
 
@@ -1738,6 +1796,42 @@
         sh.group.rotation.z = Math.sin(this.clockTime * 1.8 + sh.phase) * 0.04;
       }
 
+      // Gently breathing shoreline foam rings
+      for (let i = 0; i < this.islandFoams.length; i++) {
+        const fm = this.islandFoams[i];
+        const pulse = 1.0 + Math.sin(this.clockTime * 2.1 + i * 1.3) * 0.035;
+        fm.scale.set(pulse, 1, pulse);
+      }
+
+      // Floating Arctic icebergs
+      for (let i = 0; i < this.icebergs.length; i++) {
+        const ib = this.icebergs[i];
+        ib.position.y = Math.sin(this.clockTime * 1.4 + ib.userData.phase) * 0.12;
+        ib.rotation.y += dt * 0.06;
+      }
+
+      // Circling meadow seagulls
+      for (let i = 0; i < this.seagulls.length; i++) {
+        const g = this.seagulls[i];
+        g.angle += g.speed * dt;
+        const nx = g.cx + Math.cos(g.angle) * g.radius;
+        const nz = g.cz + Math.sin(g.angle) * g.radius;
+        g.group.position.set(nx, g.y + Math.sin(this.clockTime * 2 + g.flapPhase) * 0.35, nz);
+        g.group.rotation.y = -g.angle;
+        const flap = Math.sin(this.clockTime * 7.5 + g.flapPhase) * 0.42;
+        g.leftPivot.rotation.z = flap;
+        g.rightPivot.rotation.z = -flap;
+      }
+
+      // Ambient Snow / Volcano / Desert atmospheric particles
+      this.ambientTimer += dt;
+      if (this.ambientTimer >= 0.18) {
+        this.ambientTimer = 0;
+        if (this.currentBiomeKey === 'snow' || this.currentBiomeKey === 'volcano' || this.currentBiomeKey === 'desert') {
+          this.effects.spawnAmbientBiomeParticle(this.currentBiomeKey);
+        }
+      }
+
       for (let i = 0; i < this.tntBarrels.length; i++) {
         const b = this.tntBarrels[i];
         if (b.exploded) continue;
@@ -1754,7 +1848,9 @@
           blk.mainMat.emissive.setHex(blk.flashTimer > 0 ? 0xff7733 : 0x000000);
         } else {
           const dmgRatio = 1 - blk.hp / blk.maxHp;
-          blk.mainMat.color.setRGB(0.79 - dmgRatio * 0.24, 0.5 - dmgRatio * 0.2, 0.24 - dmgRatio * 0.1);
+          blk.mainMat.color.setRGB(0.95 - dmgRatio * 0.32, 0.92 - dmgRatio * 0.36, 0.88 - dmgRatio * 0.35);
+          // Slight splintered wobble/tilt when heavily damaged!
+          blk.group.rotation.z = dmgRatio > 0.45 ? (blk.x > 0 ? -0.05 : 0.05) * dmgRatio : 0;
         }
       }
 
@@ -1773,6 +1869,10 @@
           }
 
           if (u.capeMesh) u.capeMesh.rotation.z = -0.22 + Math.sin(this.clockTime * 5.2) * 0.11;
+          if (u.aimPivot && u.aimPivot.userData && u.aimPivot.userData.heroOrb) {
+            u.aimPivot.userData.heroOrb.rotation.y += dt * 3.8;
+            u.aimPivot.userData.heroOrb.rotation.x += dt * 2.2;
+          }
           if (u.auraRing && u.auraRing.visible) {
             u.auraRing.scale.setScalar(1 + Math.sin(this.clockTime * 6) * 0.12);
             u.auraRing.rotation.z += dt * 1.8;
@@ -2027,6 +2127,11 @@
         timeScale = 0.28;
       }
       const simDt = realDt * timeScale;
+
+      // Keep pulsing trajectory dots alive while player holds aim steady!
+      if (this.isDragging && this.aimValid && this.state === 'PLAYER_AIM') {
+        this._updateDragVisuals();
+      }
 
       this._updatePendingShots(simDt);
       this._updateProjectiles(simDt);
