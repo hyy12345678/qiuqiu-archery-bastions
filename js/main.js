@@ -475,6 +475,8 @@
     }
 
     btnBeginBattle.addEventListener('click', function () {
+      // On short landscape phones, start with skill bar collapsed into compact pill so battlefield stays wide open!
+      skillBarCollapsed = window.innerHeight <= 480;
       game.beginBattle();
       if (latestState && latestState.levelData && latestState.levelData.isBoss) {
         flashBossRibbon(latestState.levelData.name.replace('👑 ', ''));
