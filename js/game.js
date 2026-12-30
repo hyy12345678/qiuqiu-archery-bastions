@@ -227,15 +227,15 @@
       this.volleyKills = 0;
     }
 
-    /** 6 tidy Blue Castle archer slots (never overlap Thor or Ice Wizard!) */
+    /** 6 tidy Blue Castle archer slots on the open center stone deck (100% unobstructed!) */
     _getBlueSlotPositions(baseY) {
       return [
-        { x: -8.9, y: baseY + 2.2, z: 0.95 },
-        { x: -8.9, y: baseY + 2.2, z: 0.0 },
-        { x: -8.9, y: baseY + 2.2, z: -0.95 },
-        { x: -10.3, y: baseY + 2.2, z: 0.85 },
+        { x: -8.7, y: baseY + 2.2, z: 1.0 },
+        { x: -8.7, y: baseY + 2.2, z: 0.0 },
+        { x: -8.7, y: baseY + 2.2, z: -1.0 },
+        { x: -10.3, y: baseY + 2.2, z: 0.95 },
         { x: -10.3, y: baseY + 2.2, z: 0.0 },
-        { x: -10.3, y: baseY + 2.2, z: -0.85 }
+        { x: -10.3, y: baseY + 2.2, z: -0.95 }
       ];
     }
 
@@ -290,16 +290,16 @@
         }
       }
 
-      // 2. Add unlocked Heroes (Thor on rear tower Lv2+, Ice Wizard on side turret Lv4+)
+      // 2. Add unlocked Heroes on their flanking towers (Thor left z=-2.2, Wizard right z=+2.25)
       if (this.currentLevelData.thorUnlocked) {
-        const thor = Models.createUnit({ x: -12.0, y: baseY + 5.0, z: -0.15, role: 'thor' }, 'blue');
+        const thor = Models.createUnit({ x: -11.2, y: baseY + 4.6, z: -2.2, role: 'thor' }, 'blue');
         thor.hp += armorBonus;
         thor.maxHp += armorBonus;
         this.blueUnitsGroup.add(thor.root);
         this.blueUnits.push(thor);
       }
       if (this.currentLevelData.frostUnlocked) {
-        const wiz = Models.createUnit({ x: -11.4, y: baseY + 4.0, z: 1.55, role: 'wizard' }, 'blue');
+        const wiz = Models.createUnit({ x: -10.8, y: baseY + 3.8, z: 2.25, role: 'wizard' }, 'blue');
         wiz.hp += armorBonus;
         wiz.maxHp += armorBonus;
         this.blueUnitsGroup.add(wiz.root);
@@ -1270,7 +1270,9 @@
             p.pos.x >= blk.minX - 0.12 &&
             p.pos.x <= blk.maxX + 0.12 &&
             p.pos.y >= blk.minY - 0.08 &&
-            p.pos.y <= blk.maxY + 0.08
+            p.pos.y <= blk.maxY + 0.08 &&
+            p.pos.z >= blk.minZ - 0.25 &&
+            p.pos.z <= blk.maxZ + 0.25
           ) {
             this._handleBlockHit(p, blk);
             return true;
@@ -1982,9 +1984,9 @@
 
       const aspect = (this.canvas.clientWidth || window.innerWidth) / Math.max(1, this.canvas.clientHeight || window.innerHeight);
       const isPortrait = aspect < 1.05;
-      const portraitFactor = isPortrait ? Math.min(1.55, 1.05 / Math.max(0.55, aspect)) : 1.0;
+      const portraitFactor = isPortrait ? Math.min(1.65, 1.05 / Math.max(0.45, aspect)) : 1.0;
 
-      const desiredFov = isPortrait ? 52 : 46;
+      const desiredFov = isPortrait ? 56 : 46;
       if (Math.abs(this.camera.fov - desiredFov) > 0.2) {
         this.camera.fov = desiredFov;
         this.camera.updateProjectionMatrix();
@@ -2000,15 +2002,19 @@
 
       if (this.introTimer > 0) this.introTimer = Math.max(0, this.introTimer - realDt);
 
-      const behindBluePosX = blueX - (isPortrait ? 11.8 * portraitFactor * 0.86 : 10.0);
-      const behindBluePosY = blueY + (isPortrait ? 9.4 : 8.5);
-      const behindBluePosZ = isPortrait ? 6.0 : 7.8;
-      const behindBlueLookX = redX - 3.6;
-      const behindBlueLookY = midY + 3.1;
+      // Calibrated behind-blue-archers framing:
+      // Steps far enough behind & slightly elevated so Thor (left tower), ALL 6 center Blue Archers,
+      // Ice Wizard (right turret), AND the full Red Castle ahead are 100% visible with zero clipping!
+      const behindBluePosX = blueX - (isPortrait ? 19.5 : 17.2);
+      const behindBluePosY = blueY + (isPortrait ? 13.6 : 12.2);
+      const behindBluePosZ = isPortrait ? 2.4 : 7.6;
+      const behindBlueLookX = isPortrait ? 0.2 : 1.6;
+      const behindBlueLookY = midY + (isPortrait ? 1.8 : 1.5);
+      const behindBlueLookZ = isPortrait ? -1.1 : -0.6;
 
-      const redClosePosX = redX - (isPortrait ? 10.5 * portraitFactor * 0.82 : 8.4);
-      const redClosePosY = redY + 5.8;
-      const redClosePosZ = isPortrait ? 9.8 * portraitFactor * 0.88 : 9.4;
+      const redClosePosX = redX - (isPortrait ? 11.2 * portraitFactor * 0.78 : 8.8);
+      const redClosePosY = redY + 6.2;
+      const redClosePosZ = isPortrait ? 10.4 * portraitFactor * 0.82 : 9.8;
       const redCloseLookX = redX + 0.5;
       const redCloseLookY = redY + 3.8;
 
@@ -2023,13 +2029,13 @@
           this.camTargetPos.set(redClosePosX, redClosePosY, redClosePosZ);
           this.camTargetLook.set(redCloseLookX, redCloseLookY, 0);
         } else {
-          // Close-up showcase on Blue Castle; on mobile portrait, aim slightly lower so Blue Castle sits cleanly ABOVE #prep-panel!
+          // Close-up showcase on Blue Castle showing ALL 6 archers + Thor + Wizard cleanly above #prep-panel!
           if (isPortrait) {
-            this.camTargetPos.set(blueX + 6.4, blueY + 6.4, 13.8 * portraitFactor * 0.8);
-            this.camTargetLook.set(blueX + 0.1, blueY + 1.6, 0);
+            this.camTargetPos.set(blueX + 6.5, blueY + 7.8, 17.2);
+            this.camTargetLook.set(blueX - 0.2, blueY - 0.4, 0);
           } else {
-            this.camTargetPos.set(blueX + 5.6, blueY + 5.8, 10.5);
-            this.camTargetLook.set(blueX + 0.2, blueY + 3.2, 0);
+            this.camTargetPos.set(blueX + 6.5, blueY + 7.2, 16.4);
+            this.camTargetLook.set(blueX - 0.2, blueY + 1.5, 0);
           }
         }
         lerpSpeed = 4.6;
@@ -2053,7 +2059,7 @@
       } else {
         if (this.state === 'TITLE') {
           this.camTargetPos.set(behindBluePosX, behindBluePosY, behindBluePosZ);
-          this.camTargetLook.set(behindBlueLookX, behindBlueLookY, -0.3);
+          this.camTargetLook.set(behindBlueLookX, behindBlueLookY, behindBlueLookZ);
         } else if (this.state === 'VICTORY') {
           this.camTargetPos.set(redClosePosX, redClosePosY, redClosePosZ);
           this.camTargetLook.set(redCloseLookX, redCloseLookY, 0);
@@ -2067,15 +2073,15 @@
             lerpSpeed = 4.4;
           } else if (this.isDragging) {
             this.camTargetPos.set(
-              behindBluePosX - 1.3,
-              behindBluePosY + 0.6,
-              behindBluePosZ + (isPortrait ? 0.6 : 1.3)
+              behindBluePosX - 1.2,
+              behindBluePosY + 0.5,
+              behindBluePosZ + (isPortrait ? 0.5 : 1.0)
             );
-            this.camTargetLook.set(behindBlueLookX + 0.8, behindBlueLookY + 0.5, -0.3);
+            this.camTargetLook.set(behindBlueLookX + 0.6, behindBlueLookY + 0.4, behindBlueLookZ);
             lerpSpeed = 5.4;
           } else {
             this.camTargetPos.set(behindBluePosX, behindBluePosY, behindBluePosZ);
-            this.camTargetLook.set(behindBlueLookX, behindBlueLookY, -0.3);
+            this.camTargetLook.set(behindBlueLookX, behindBlueLookY, behindBlueLookZ);
             lerpSpeed = 4.4;
           }
         } else if (this.state === 'PLAYER_FIRING') {
@@ -2100,7 +2106,7 @@
             this.camTargetLook.set(
               behindBlueLookX + (redCloseLookX - behindBlueLookX) * ease,
               behindBlueLookY + (redCloseLookY - behindBlueLookY) * ease,
-              -0.3 * (1 - ease)
+              behindBlueLookZ * (1 - ease)
             );
             lerpSpeed = 6.2;
           } else {
@@ -2128,12 +2134,12 @@
             this.camTargetLook.set(
               redCloseLookX + (behindBlueLookX - redCloseLookX) * ease,
               redCloseLookY + (behindBlueLookY - redCloseLookY) * ease,
-              -0.3 * ease
+              behindBlueLookZ * ease
             );
             lerpSpeed = 5.8;
           } else {
             this.camTargetPos.set(behindBluePosX, behindBluePosY, behindBluePosZ);
-            this.camTargetLook.set(behindBlueLookX, behindBlueLookY, -0.3);
+            this.camTargetLook.set(behindBlueLookX, behindBlueLookY, behindBlueLookZ);
             lerpSpeed = 5.2;
           }
         }

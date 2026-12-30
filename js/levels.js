@@ -91,7 +91,9 @@
     );
   }
 
-  /** Compact Blue Castle builder (centered around x = -10.5) */
+  /** Compact Blue Castle builder (centered around x = -10.5)
+   *  Designed with an open center rampart so Thor's Round Tower (left flank z=-2.15)
+   *  and Wizard's Turret (right flank z=+2.15) NEVER block the 6 center Blue Archers! */
   function makeBlueCastle(baseY, tiers, hasThor, hasWizard, biome) {
     const blocks = [];
     const ladders = [];
@@ -99,41 +101,37 @@
     const archers = [];
     const trimType = biome === 'desert' ? 'roof_green' : 'merlon';
 
-    // Ground stone foundation platform
-    blocks.push(block(-10.5, baseY, 5.8, 2.2, 'stone', { d: 3.6 }));
-    blocks.push(block(-7.9, baseY + 2.2, 0.6, 0.7, trimType, { d: 3.5 }));
+    // Wide ground stone foundation platform for the 6 Blue Archers
+    blocks.push(block(-9.7, baseY, 4.8, 2.2, 'stone', { d: 3.8 }));
+    blocks.push(block(-7.55, baseY + 2.2, 0.55, 0.65, trimType, { d: 3.7 }));
 
-    // First-floor archers
-    archers.push({ x: -9.1, y: baseY + 2.2, z: 0.65, role: 'archer' });
-    archers.push({ x: -10.6, y: baseY + 2.2, z: -0.6, role: 'archer' });
+    // Placeholder initial archers (overridden by persistent 6-slot merge roster in game.js)
+    archers.push({ x: -8.9, y: baseY + 2.2, z: 0.95, role: 'archer' });
+    archers.push({ x: -8.9, y: baseY + 2.2, z: 0.0, role: 'archer' });
+    archers.push({ x: -8.9, y: baseY + 2.2, z: -0.95, role: 'archer' });
 
     if (tiers >= 2) {
-      // Iconic cylindrical Round Stone Watchtower for Thor!
-      blocks.push(block(-12.0, baseY + 2.2, 2.8, 2.8, 'round_tower', { d: 2.8 }));
-      ladders.push({ x: -10.55, y: baseY + 2.2, h: 2.85, z: 1.25, side: 'right' });
+      // Iconic cylindrical Round Stone Watchtower placed cleanly on the LEFT flank (z = -2.2)
+      // so it frames Thor heroically without ever blocking the center archers!
+      blocks.push(block(-11.2, baseY, 2.5, 4.6, 'round_tower', { d: 2.5, z: -2.2 }));
+      ladders.push({ x: -9.9, y: baseY + 2.2, h: 2.45, z: -1.1, side: 'right' });
 
       if (hasThor) {
-        archers.push({ x: -12.0, y: baseY + 5.0, z: -0.15, role: 'thor' });
-        blocks.push(block(-8.6, baseY + 2.2, 1.8, 0.4, 'wood', { d: 2.8, destructible: false }));
-        archers.push({ x: -8.7, y: baseY + 2.6, z: -0.35, role: 'archer' });
-      } else {
-        archers.push({ x: -11.9, y: baseY + 5.0, z: 0.0, role: 'archer' });
+        archers.push({ x: -11.2, y: baseY + 4.6, z: -2.2, role: 'thor' });
       }
-
-      flags.push({ x: -13.0, y: baseY + 5.0, z: -1.1, team: 'blue' });
+      flags.push({ x: -12.1, y: baseY + 4.6, z: -2.9, team: 'blue' });
     }
 
     if (tiers >= 3) {
-      blocks.push(block(-7.1, baseY, 2.0, 1.35, 'stone_dark', { d: 3.1 }));
-      blocks.push(block(-6.3, baseY + 1.35, 0.5, 0.65, 'wood_wall', { d: 2.9, hp: 90 }));
-      archers.push({ x: -7.2, y: baseY + 1.35, z: 0.25, role: 'archer' });
-      flags.push({ x: -8.1, y: baseY + 2.2, z: -1.3, team: 'blue' });
+      blocks.push(block(-6.6, baseY, 1.8, 1.35, 'stone_dark', { d: 3.2 }));
+      blocks.push(block(-5.9, baseY + 1.35, 0.48, 0.6, 'wood_wall', { d: 3.0, hp: 90 }));
+      flags.push({ x: -7.7, y: baseY + 2.2, z: -1.6, team: 'blue' });
     }
 
     if (hasWizard) {
-      // Ice Wizard stands on a raised side turret next to the rear tower!
-      blocks.push(block(-11.4, baseY + 2.2, 1.7, 1.8, 'stone_dark', { d: 1.6, z: 1.55 }));
-      archers.push({ x: -11.4, y: baseY + 4.0, z: 1.55, role: 'wizard' });
+      // Ice Wizard stands on a raised crystal turret on the RIGHT flank (z = +2.25)
+      blocks.push(block(-10.8, baseY, 2.0, 3.8, 'stone_dark', { d: 2.0, z: 2.25 }));
+      archers.push({ x: -10.8, y: baseY + 3.8, z: 2.25, role: 'wizard' });
     }
 
     return { blocks, ladders, flags, archers };
