@@ -633,55 +633,48 @@
     }
 
     // =========================================================================
-    // POINTER / TOUCH SLINGSHOT CONTROLS
+    // POINTER / TOUCH SLINGSHOT CONTROLS (Window-bound so thumbs never get stuck!)
     // =========================================================================
     _bindInput() {
       const canvas = this.canvas;
 
-      canvas.addEventListener('pointerdown', (e) => {
+      const startDrag = (clientX, clientY, pointerId) => {
         Audio.unlock();
         if (this.state !== 'PLAYER_AIM') return;
         if (this.isDragging) return;
-        e.preventDefault();
 
         this.isDragging = true;
-        this.activePointerId = e.pointerId;
+        this.activePointerId = pointerId;
         this.introTimer = 0;
         if (this.scoutingEnemy) {
           this.scoutingEnemy = false;
           this._notifyUI();
         }
-        this.dragStart.x = e.clientX;
-        this.dragStart.y = e.clientY;
-        this.dragCurrent.x = e.clientX;
-        this.dragCurrent.y = e.clientY;
+        this.dragStart.x = clientX;
+        this.dragStart.y = clientY;
+        this.dragCurrent.x = clientX;
+        this.dragCurrent.y = clientY;
         this.aimPower = 0;
         this.aimValid = false;
-
-        try {
-          canvas.setPointerCapture(e.pointerId);
-        } catch (_) {}
         this._updateDragVisuals();
-      });
+      };
 
-      canvas.addEventListener('pointermove', (e) => {
-        if (!this.isDragging || e.pointerId !== this.activePointerId) return;
-        e.preventDefault();
-        this.dragCurrent.x = e.clientX;
-        this.dragCurrent.y = e.clientY;
+      const moveDrag = (clientX, clientY, pointerId) => {
+        if (!this.isDragging || pointerId !== this.activePointerId) return;
+        this.dragCurrent.x = clientX;
+        this.dragCurrent.y = clientY;
         this._computeAimFromDrag();
         this._updateDragVisuals();
-      });
+      };
 
-      const endDrag = (e) => {
-        if (!this.isDragging || e.pointerId !== this.activePointerId) return;
-        e.preventDefault();
+      const finishDrag = (pointerId) => {
+        if (!this.isDragging) return;
+        if (pointerId !== null && pointerId !== this.activePointerId) return;
         this.isDragging = false;
         this.activePointerId = null;
         this.effects.hideTrajectory();
         if (this.ui.onDragUpdate) this.ui.onDragUpdate({ active: false });
 
-        // Reset archer notched arrow tension on release
         this.blueUnits.forEach((u) => {
           const notched = u.aimPivot && u.aimPivot.userData && u.aimPivot.userData.notchedArrow;
           if (notched) notched.position.x = 0.5;
@@ -692,9 +685,66 @@
         }
       };
 
-      canvas.addEventListener('pointerup', endDrag);
-      canvas.addEventListener('pointercancel', endDrag);
+      if (global.PointerEvent) {
+        canvas.addEventListener('pointerdown', (e) => {
+          if (e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') return;
+          e.preventDefault();
+          startDrag(e.clientX, e.clientY, e.pointerId);
+        });
+
+        // Listen on window so dragging down onto HUD / off-screen ALWAYS completes cleanly!
+        global.addEventListener(
+          'pointermove',
+          (e) => {
+            if (!this.isDragging || e.pointerId !== this.activePointerId) return;
+            e.preventDefault();
+            moveDrag(e.clientX, e.clientY, e.pointerId);
+          },
+          { passive: false }
+        );
+
+        global.addEventListener('pointerup', (e) => finishDrag(e.pointerId));
+        global.addEventListener('pointercancel', (e) => finishDrag(e.pointerId));
+      } else {
+        // Fallback for older mobile WebViews without PointerEvent
+        canvas.addEventListener(
+          'touchstart',
+          (e) => {
+            if (e.touches.length === 0) return;
+            e.preventDefault();
+            const t = e.touches[0];
+            startDrag(t.clientX, t.clientY, t.identifier);
+          },
+          { passive: false }
+        );
+        global.addEventListener(
+          'touchmove',
+          (e) => {
+            if (!this.isDragging) return;
+            for (let i = 0; i < e.touches.length; i++) {
+              if (e.touches[i].identifier === this.activePointerId) {
+                e.preventDefault();
+                moveDrag(e.touches[i].clientX, e.touches[i].clientY, e.touches[i].identifier);
+                break;
+              }
+            }
+          },
+          { passive: false }
+        );
+        global.addEventListener('touchend', (e) => {
+          for (let i = 0; i < e.changedTouches.length; i++) {
+            if (e.changedTouches[i].identifier === this.activePointerId) {
+              finishDrag(e.changedTouches[i].identifier);
+              break;
+            }
+          }
+        });
+        global.addEventListener('touchcancel', () => finishDrag(null));
+      }
+
+      // Prevent pull-to-refresh / rubber-band scroll on canvas in iOS Safari & WeChat
       canvas.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
+      global.addEventListener('blur', () => finishDrag(null));
     }
 
     _computeAimFromDrag() {

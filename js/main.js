@@ -42,8 +42,13 @@
     const btnPrepShop = document.getElementById('btn-prep-shop');
     const btnBeginBattle = document.getElementById('btn-begin-battle');
 
-    // Skill bar
+    // Skill bar & collapsible pill & first-shot aim hint
     const skillBar = document.getElementById('skill-bar');
+    const skillTogglePill = document.getElementById('skill-toggle-pill');
+    const stpIcon = document.getElementById('stp-icon');
+    const stpLabel = document.getElementById('stp-label');
+    const btnCloseSkillbar = document.getElementById('btn-close-skillbar');
+    const aimGuideHint = document.getElementById('aim-guide-hint');
     const btnNormal = document.getElementById('skill-normal');
     const btnFire = document.getElementById('skill-fire');
     const btnThor = document.getElementById('skill-thor');
@@ -90,6 +95,45 @@
     let mathInputBuffer = '';
     let mathLock = false;
     let prepToastTimer = null;
+    let skillBarCollapsed = false;
+    let hasDraggedOnce = false;
+
+    const SKILL_META = {
+      normal: { icon: '🏹', label: '普通箭雨' },
+      fire: { icon: '🔥', label: '燃烧火箭' },
+      thor: { icon: '⚡', label: '雷神之锤' },
+      frost: { icon: '❄️', label: '寒冰法师' },
+      firework: { icon: '🎆', label: '烟花巨箭' }
+    };
+
+    function syncSkillBarVisibility() {
+      if (!latestState) return;
+      const isBattle =
+        latestState.state === 'PLAYER_AIM' ||
+        latestState.state === 'PLAYER_FIRING' ||
+        latestState.state === 'ENEMY_THINKING' ||
+        latestState.state === 'ENEMY_FIRING';
+      const isAim = latestState.state === 'PLAYER_AIM';
+
+      if (!isBattle) {
+        skillBar.classList.add('hidden');
+        if (skillTogglePill) skillTogglePill.classList.add('hidden');
+        if (aimGuideHint) aimGuideHint.classList.add('hidden');
+        return;
+      }
+
+      const meta = SKILL_META[latestState.selectedSkill] || SKILL_META.normal;
+      if (stpIcon) stpIcon.textContent = meta.icon;
+      if (stpLabel) stpLabel.textContent = meta.label;
+
+      skillBar.classList.toggle('hidden', skillBarCollapsed);
+      if (skillTogglePill) {
+        skillTogglePill.classList.toggle('hidden', !skillBarCollapsed);
+      }
+      if (aimGuideHint) {
+        aimGuideHint.classList.toggle('hidden', !isAim || hasDraggedOnce);
+      }
+    }
 
     function showPrepToast(msg) {
       if (!prepToast) return;
@@ -266,7 +310,7 @@
           st.state === 'ENEMY_FIRING';
 
         prepPanel.classList.toggle('hidden', !isPrep);
-        skillBar.classList.toggle('hidden', !isBattle);
+        syncSkillBarVisibility();
         if (!isPrep) selectedSlotIdx = -1;
 
         // Turn banner
@@ -325,6 +369,13 @@
         if (!d.active) {
           dragOverlay.style.display = 'none';
           return;
+        }
+        // Auto-collapse skill bar & hide first-shot hint as soon as player drags!
+        hasDraggedOnce = true;
+        if (aimGuideHint) aimGuideHint.classList.add('hidden');
+        if (!skillBarCollapsed) {
+          skillBarCollapsed = true;
+          syncSkillBarVisibility();
         }
         dragOverlay.style.display = 'block';
         dragStartDot.style.left = d.startX + 'px';
@@ -469,11 +520,39 @@
     btnMath.addEventListener('click', openMathModal);
     btnShop.addEventListener('click', openShopModal);
 
-    btnNormal.addEventListener('click', () => game.selectSkill('normal'));
-    btnFire.addEventListener('click', () => game.selectSkill('fire'));
-    btnThor.addEventListener('click', () => game.selectSkill('thor'));
-    btnFrost.addEventListener('click', () => game.selectSkill('frost'));
-    btnFirework.addEventListener('click', () => game.selectSkill('firework'));
+    function handleSkillPick(skillKey) {
+      game.selectSkill(skillKey);
+      // Clicking any skill icon selects it AND smoothly collapses the bar into the compact bottom pill
+      // so the player immediately gets a clear full-screen canvas to drag & shoot!
+      if (latestState && latestState.state === 'PLAYER_AIM') {
+        skillBarCollapsed = true;
+        syncSkillBarVisibility();
+      }
+    }
+
+    btnNormal.addEventListener('click', () => handleSkillPick('normal'));
+    btnFire.addEventListener('click', () => handleSkillPick('fire'));
+    btnThor.addEventListener('click', () => handleSkillPick('thor'));
+    btnFrost.addEventListener('click', () => handleSkillPick('frost'));
+    btnFirework.addEventListener('click', () => handleSkillPick('firework'));
+
+    if (btnCloseSkillbar) {
+      btnCloseSkillbar.addEventListener('click', function () {
+        Audio.unlock();
+        Audio.playUiClick();
+        skillBarCollapsed = true;
+        syncSkillBarVisibility();
+      });
+    }
+
+    if (skillTogglePill) {
+      skillTogglePill.addEventListener('click', function () {
+        Audio.unlock();
+        Audio.playUiClick();
+        skillBarCollapsed = false;
+        syncSkillBarVisibility();
+      });
+    }
 
     // =========================================================================
     // LEVEL SELECT MODAL

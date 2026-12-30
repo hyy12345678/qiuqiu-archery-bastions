@@ -289,8 +289,10 @@ body {
 }
 
 #skill-bar.hidden,
-#prep-panel.hidden {
-  display: none;
+#prep-panel.hidden,
+#skill-toggle-pill.hidden,
+#aim-guide-hint.hidden {
+  display: none !important;
 }
 
 /* ==================== PRE-BATTLE PREP & MERGE PANEL ==================== */
@@ -772,23 +774,119 @@ body {
   box-shadow: 0 6px 0 #0d633a;
 }
 
+/* ==================== FIRST-SHOT DRAG GUIDE & COLLAPSED SKILL PILL ==================== */
+.aim-guide-hint {
+  position: fixed;
+  top: 52%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: rgba(16, 32, 62, 0.72);
+  border: 2px solid rgba(255, 228, 92, 0.85);
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 900;
+  pointer-events: none;
+  z-index: 17;
+  box-shadow: 0 8px 20px rgba(8, 22, 48, 0.35);
+  white-space: nowrap;
+  max-width: 92vw;
+}
+.ag-hand {
+  font-size: 20px;
+  display: inline-block;
+  animation: dragHintSlide 1.4s infinite ease-in-out;
+}
+@keyframes dragHintSlide {
+  0%, 100% { transform: translate(6px, -4px); }
+  60% { transform: translate(-10px, 8px); }
+}
+
+.skill-toggle-pill {
+  position: fixed;
+  bottom: calc(14px + env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 18px;
+  border-radius: 999px;
+  border: 2.5px solid #ffe264;
+  background: linear-gradient(180deg, rgba(31, 64, 122, 0.92) 0%, rgba(16, 34, 68, 0.92) 100%);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 900;
+  cursor: pointer;
+  z-index: 20;
+  box-shadow: 0 8px 22px rgba(8, 24, 56, 0.38);
+  transition: transform 0.12s ease;
+}
+.skill-toggle-pill:active {
+  transform: translateX(-50%) scale(0.95);
+}
+.stp-caret {
+  font-size: 12px;
+  color: #ffe264;
+  background: rgba(255, 255, 255, 0.14);
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
 /* ==================== BOTTOM SKILL BAR ==================== */
 #skill-bar {
   position: fixed;
-  bottom: 16px;
+  bottom: calc(14px + env(safe-area-inset-bottom));
   left: 50%;
   transform: translateX(-50%);
   display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 14px;
-  border-radius: 26px;
-  background: rgba(19, 34, 64, 0.72);
+  flex-direction: column;
+  gap: 8px;
+  padding: 9px 12px 11px;
+  border-radius: 24px;
+  background: rgba(19, 34, 64, 0.8);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
-  border: 2.5px solid rgba(255, 255, 255, 0.35);
-  box-shadow: 0 10px 26px rgba(10, 28, 60, 0.32);
+  border: 2.5px solid rgba(255, 255, 255, 0.38);
+  box-shadow: 0 10px 26px rgba(10, 28, 60, 0.35);
   z-index: 20;
+}
+.skill-bar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 2px;
+}
+.sb-hint {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #d6ecff;
+}
+.sb-close-btn {
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(255, 255, 255, 0.45);
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 900;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.sb-close-btn:active {
+  transform: scale(0.94);
+}
+.skill-bar-grid {
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
 
 .skill-btn {
@@ -1446,12 +1544,23 @@ body {
   }
   #skill-bar {
     bottom: calc(10px + env(safe-area-inset-bottom));
+    width: min(410px, calc(100vw - 16px));
+    padding: 7px 8px 8px;
+    border-radius: 20px;
+    gap: 6px;
+  }
+  .skill-bar-grid {
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
-    width: min(410px, calc(100vw - 16px));
     gap: 6px;
-    padding: 7px;
-    border-radius: 20px;
+    width: 100%;
+  }
+  .sb-hint {
+    font-size: 10.5px;
+  }
+  .aim-guide-hint {
+    font-size: 12.5px;
+    padding: 8px 14px;
   }
   .skill-btn {
     width: 100%;

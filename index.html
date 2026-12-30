@@ -102,39 +102,58 @@
     </div>
   </section>
 
-  <!-- Bottom 5-Skill Hero Bar (Visible during combat!) -->
+  <!-- Non-blocking First-Shot Drag Hint (auto-hides on first drag!) -->
+  <div id="aim-guide-hint" class="aim-guide-hint hidden">
+    <span class="ag-hand">👆</span>
+    <span class="ag-text">按住画面任意处向后拖拽拉弓，松手发射！</span>
+  </div>
+
+  <!-- Compact Collapsed Skill Toggle Pill (shown when skill bar is collapsed!) -->
+  <button id="skill-toggle-pill" class="skill-toggle-pill hidden" type="button" title="点击展开切换箭矢与英雄技能">
+    <span id="stp-icon">🏹</span>
+    <span id="stp-label">普通箭雨</span>
+    <span class="stp-caret">切换 ▴</span>
+  </button>
+
+  <!-- Bottom 5-Skill Hero Bar (Visible during combat; collapsible & auto-closes on mobile selection!) -->
   <footer id="skill-bar" class="hidden">
-    <button id="skill-normal" class="skill-btn skill-normal active" title="普通箭雨：全员齐射（Lv.4神箭王单人双发！）">
-      <span class="skill-icon">🏹</span>
-      <span class="skill-label">普通箭雨</span>
-    </button>
+    <div class="skill-bar-head">
+      <span class="sb-hint">选择箭矢 / 英雄技能（选好后拖拽画面即可发射）</span>
+      <button id="btn-close-skillbar" class="sb-close-btn" type="button" title="收起技能栏">✕ 收起</button>
+    </div>
+    <div class="skill-bar-grid">
+      <button id="skill-normal" class="skill-btn skill-normal active" title="普通箭雨：全员齐射（Lv.4神箭王单人双发！）">
+        <span class="skill-icon">🏹</span>
+        <span class="skill-label">普通箭雨</span>
+      </button>
 
-    <button id="skill-fire" class="skill-btn skill-fire" title="燃烧火箭：高伤范围灼烧，引爆炸药桶与木墙">
-      <span class="skill-icon">🔥</span>
-      <span class="skill-label">燃烧火箭</span>
-      <span id="cd-fire" class="skill-mask"></span>
-    </button>
+      <button id="skill-fire" class="skill-btn skill-fire" title="燃烧火箭：高伤范围灼烧，引爆炸药桶与木墙">
+        <span class="skill-icon">🔥</span>
+        <span class="skill-label">燃烧火箭</span>
+        <span id="cd-fire" class="skill-mask"></span>
+      </button>
 
-    <button id="skill-thor" class="skill-btn skill-thor" title="雷神之锤：召唤天降3D闪电光柱击飞并眩晕敌人">
-      <span class="skill-icon">⚡</span>
-      <span class="skill-label">雷神之锤</span>
-      <span id="cd-thor" class="skill-mask"></span>
-      <span id="lock-thor" class="skill-mask">🔒第2关</span>
-    </button>
+      <button id="skill-thor" class="skill-btn skill-thor" title="雷神之锤：召唤天降3D闪电光柱击飞并眩晕敌人">
+        <span class="skill-icon">⚡</span>
+        <span class="skill-label">雷神之锤</span>
+        <span id="cd-thor" class="skill-mask"></span>
+        <span id="lock-thor" class="skill-mask">🔒第2关</span>
+      </button>
 
-    <button id="skill-frost" class="skill-btn skill-frost" title="寒冰法师：冰冻大范围敌人使其下回合无法反击">
-      <span class="skill-icon">❄️</span>
-      <span class="skill-label">寒冰法师</span>
-      <span id="cd-frost" class="skill-mask"></span>
-      <span id="lock-frost" class="skill-mask">🔒第4关</span>
-    </button>
+      <button id="skill-frost" class="skill-btn skill-frost" title="寒冰法师：冰冻大范围敌人使其下回合无法反击">
+        <span class="skill-icon">❄️</span>
+        <span class="skill-label">寒冰法师</span>
+        <span id="cd-frost" class="skill-mask"></span>
+        <span id="lock-frost" class="skill-mask">🔒第4关</span>
+      </button>
 
-    <button id="skill-firework" class="skill-btn skill-firework" title="烟花巨箭：发射礼花火箭造成超大范围炫彩爆破">
-      <span class="skill-icon">🎆</span>
-      <span class="skill-label">烟花巨箭</span>
-      <span id="cd-firework" class="skill-mask"></span>
-      <span id="lock-firework" class="skill-mask">🔒第6关</span>
-    </button>
+      <button id="skill-firework" class="skill-btn skill-firework" title="烟花巨箭：发射礼花火箭造成超大范围炫彩爆破">
+        <span class="skill-icon">🎆</span>
+        <span class="skill-label">烟花巨箭</span>
+        <span id="cd-firework" class="skill-mask"></span>
+        <span id="lock-firework" class="skill-mask">🔒第6关</span>
+      </button>
+    </div>
   </footer>
 
   <!-- Title Welcome Screen -->
