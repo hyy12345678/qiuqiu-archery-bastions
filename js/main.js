@@ -11,6 +11,7 @@
     const Store = global.QiuqiuStore;
     const ArcherTiers = global.QiuqiuArchersTiers;
     const MAX_ARCHER_TIER = global.QiuqiuMaxArcherTier || 10;
+    const ROSTER_SIZE = global.QiuqiuRosterSize || 20;
     const MallCatalog = global.QiuqiuMallCatalog;
     const Audio = global.QiuqiuAudio;
 
@@ -35,6 +36,7 @@
 
     // Prep & Merge panel
     const prepPanel = document.getElementById('prep-panel');
+    const prepTitle = document.getElementById('prep-title');
     const mergeGrid = document.getElementById('merge-grid');
     const prepToast = document.getElementById('prep-toast');
     const btnPrepRecruit = document.getElementById('btn-prep-recruit');
@@ -205,13 +207,18 @@
 
       mergeGrid.innerHTML = '';
 
+      if (prepTitle) {
+        prepTitle.textContent =
+          '🏰 战前布阵与合成（已部署 ' + archerCount + '/' + ROSTER_SIZE + ' · 最高 Lv.10 圣光神王）';
+      }
+
       // Count each tier so mergeable pairs light up with a helpful "可合" badge!
       const tierCounts = {};
       roster.forEach((t) => {
         if (t && t < MAX_ARCHER_TIER) tierCounts[t] = (tierCounts[t] || 0) + 1;
       });
 
-      for (let i = 0; i < 6; i++) {
+      for (let i = 0; i < ROSTER_SIZE; i++) {
         const tier = roster[i];
         const cell = document.createElement('button');
         cell.type = 'button';

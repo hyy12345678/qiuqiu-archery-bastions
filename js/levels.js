@@ -101,37 +101,37 @@
     const archers = [];
     const trimType = biome === 'desert' ? 'roof_green' : 'merlon';
 
-    // Wide ground stone foundation platform for the 6 Blue Archers (zero overlap with flank towers!)
-    blocks.push(block(-9.7, baseY, 4.8, 2.2, 'stone', { d: 2.6 }));
-    blocks.push(block(-7.58, baseY + 2.2, 0.52, 0.65, trimType, { d: 2.55 }));
+    // Wide grand stone rampart for up to 20 Blue Archers (zero overlap with flank towers!)
+    blocks.push(block(-10.1, baseY, 5.6, 2.2, 'stone', { d: 3.2 }));
+    blocks.push(block(-7.58, baseY + 2.2, 0.52, 0.65, trimType, { d: 3.1 }));
 
-    // Placeholder initial archers (overridden by persistent 6-slot merge roster in game.js)
+    // Placeholder initial archers (overridden by persistent 20-slot merge roster in game.js)
     archers.push({ x: -8.9, y: baseY + 2.2, z: 0.95, role: 'archer' });
     archers.push({ x: -8.9, y: baseY + 2.2, z: 0.0, role: 'archer' });
     archers.push({ x: -8.9, y: baseY + 2.2, z: -0.95, role: 'archer' });
 
     if (tiers >= 2) {
-      // Iconic cylindrical Round Stone Watchtower placed cleanly on the LEFT flank (z = -2.5)
+      // Iconic cylindrical Round Stone Watchtower placed cleanly on the LEFT flank (z = -2.85)
       // Zero intersection with center platform -> zero mobile Z-fighting!
-      blocks.push(block(-11.2, baseY, 2.3, 4.6, 'round_tower', { d: 2.3, z: -2.5 }));
-      ladders.push({ x: -9.9, y: baseY + 2.2, h: 2.45, z: -1.32, side: 'right' });
+      blocks.push(block(-11.2, baseY, 2.3, 4.6, 'round_tower', { d: 2.3, z: -2.85 }));
+      ladders.push({ x: -9.9, y: baseY + 2.2, h: 2.45, z: -1.62, side: 'right' });
 
       if (hasThor) {
-        archers.push({ x: -11.2, y: baseY + 4.6, z: -2.5, role: 'thor' });
+        archers.push({ x: -11.2, y: baseY + 4.6, z: -2.85, role: 'thor' });
       }
-      flags.push({ x: -12.1, y: baseY + 4.6, z: -3.1, team: 'blue' });
+      flags.push({ x: -12.1, y: baseY + 4.6, z: -3.45, team: 'blue' });
     }
 
     if (tiers >= 3) {
-      blocks.push(block(-6.38, baseY, 1.8, 1.35, 'stone_dark', { d: 2.5 }));
-      blocks.push(block(-5.75, baseY + 1.35, 0.48, 0.6, 'wood_wall', { d: 2.4, hp: 90 }));
-      flags.push({ x: -7.7, y: baseY + 2.2, z: -1.2, team: 'blue' });
+      blocks.push(block(-6.38, baseY, 1.8, 1.35, 'stone_dark', { d: 3.0 }));
+      blocks.push(block(-5.75, baseY + 1.35, 0.48, 0.6, 'wood_wall', { d: 2.8, hp: 90 }));
+      flags.push({ x: -7.7, y: baseY + 2.2, z: -1.5, team: 'blue' });
     }
 
     if (hasWizard) {
-      // Ice Wizard stands on a raised crystal turret on the RIGHT flank (z = +2.35, zero overlap!)
-      blocks.push(block(-10.8, baseY, 1.9, 3.8, 'stone_dark', { d: 1.9, z: 2.35 }));
-      archers.push({ x: -10.8, y: baseY + 3.8, z: 2.35, role: 'wizard' });
+      // Ice Wizard stands on a raised crystal turret on the RIGHT flank (z = +2.65, zero overlap!)
+      blocks.push(block(-10.8, baseY, 1.9, 3.8, 'stone_dark', { d: 1.9, z: 2.65 }));
+      archers.push({ x: -10.8, y: baseY + 3.8, z: 2.65, role: 'wizard' });
     }
 
     return { blocks, ladders, flags, archers };

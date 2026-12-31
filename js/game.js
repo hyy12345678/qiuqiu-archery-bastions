@@ -240,19 +240,20 @@
       this.volleyKills = 0;
     }
 
-    /** 6 tidy Blue Castle archer slots on the open center stone deck (100% unobstructed!) */
+    /** 20 tidy Blue Castle archer slots (5 columns x 4 rows) on the grand center stone rampart! */
     _getBlueSlotPositions(baseY) {
-      return [
-        { x: -8.7, y: baseY + 2.2, z: 1.0 },
-        { x: -8.7, y: baseY + 2.2, z: 0.0 },
-        { x: -8.7, y: baseY + 2.2, z: -1.0 },
-        { x: -10.3, y: baseY + 2.2, z: 0.95 },
-        { x: -10.3, y: baseY + 2.2, z: 0.0 },
-        { x: -10.3, y: baseY + 2.2, z: -0.95 }
-      ];
+      const cols = [-8.05, -9.08, -10.1, -11.12, -12.15];
+      const rows = [1.15, 0.38, -0.38, -1.15];
+      const positions = [];
+      for (let c = 0; c < cols.length; c++) {
+        for (let r = 0; r < rows.length; r++) {
+          positions.push({ x: cols[c], y: baseY + 2.2, z: rows[r] });
+        }
+      }
+      return positions;
     }
 
-    /** Rebuild Blue Castle units cleanly from persistent 6-slot Roster + Level Heroes (Thor & Wizard) */
+    /** Rebuild Blue Castle units cleanly from persistent 20-slot Roster + Level Heroes (Thor & Wizard) */
     _rebuildBlueUnits(highlightSlot, mergedTier) {
       if (!this.levelGroup || !this.currentLevelData) return;
 
@@ -269,8 +270,8 @@
       const roster = Store.getRoster();
       const armorBonus = (Store.data.upgrades.armor || 0) * 25 + (Store.data.upgrades.fortify || 0) * 15;
 
-      // 1. Build stationed archers from persistent 6-slot merge roster!
-      for (let i = 0; i < 6; i++) {
+      // 1. Build stationed archers from persistent 20-slot merge roster!
+      for (let i = 0; i < roster.length && i < slots.length; i++) {
         const tier = roster[i];
         if (!tier) continue;
         const pos = slots[i];
@@ -303,16 +304,16 @@
         }
       }
 
-      // 2. Add unlocked Heroes on their flanking towers (Thor left z=-2.5, Wizard right z=+2.35)
+      // 2. Add unlocked Heroes on their flanking towers (Thor left z=-2.85, Wizard right z=+2.65)
       if (this.currentLevelData.thorUnlocked) {
-        const thor = Models.createUnit({ x: -11.2, y: baseY + 4.6, z: -2.5, role: 'thor' }, 'blue');
+        const thor = Models.createUnit({ x: -11.2, y: baseY + 4.6, z: -2.85, role: 'thor' }, 'blue');
         thor.hp += armorBonus;
         thor.maxHp += armorBonus;
         this.blueUnitsGroup.add(thor.root);
         this.blueUnits.push(thor);
       }
       if (this.currentLevelData.frostUnlocked) {
-        const wiz = Models.createUnit({ x: -10.8, y: baseY + 3.8, z: 2.35, role: 'wizard' }, 'blue');
+        const wiz = Models.createUnit({ x: -10.8, y: baseY + 3.8, z: 2.65, role: 'wizard' }, 'blue');
         wiz.hp += armorBonus;
         wiz.maxHp += armorBonus;
         this.blueUnitsGroup.add(wiz.root);
@@ -1361,12 +1362,13 @@
       Audio.playVolleyRelease(shooters.length, skill);
 
       let shotOrder = 0;
-      shooters.forEach((u) => {
+      const shooterSpacing = Math.min(0.036, 0.3 / Math.max(1, shooters.length));
+      shooters.forEach((u, uIdx) => {
         const tierInfo = ArcherTiers[u.tier || 1] || ArcherTiers[1];
         const arrowsToFire = u.role === 'archer' ? tierInfo.arrows : 1;
         const spreadMult = tierInfo.spreadMult || 1.0;
         for (let k = 0; k < arrowsToFire; k++) {
-          const delay = shotOrder * 0.038 + k * 0.045 + Math.random() * 0.015;
+          const delay = uIdx * shooterSpacing + k * 0.045 + Math.random() * 0.015;
           const angleJitter = shotOrder === 0 && k === 0 ? 0 : (Math.random() - 0.5) * 0.07 * spreadMult;
           const speedJitter = shotOrder === 0 && k === 0 ? 1 : 1 + (Math.random() - 0.5) * 0.07 * spreadMult;
           const ang = this.aimAngle + angleJitter;

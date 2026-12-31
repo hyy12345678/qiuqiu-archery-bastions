@@ -304,10 +304,10 @@ body {
   bottom: 14px;
   left: 50%;
   transform: translateX(-50%);
-  width: min(690px, 95vw);
-  padding: 12px 14px;
-  border-radius: 26px;
-  background: rgba(17, 32, 60, 0.82);
+  width: min(820px, 96vw);
+  padding: 10px 12px;
+  border-radius: 24px;
+  background: rgba(17, 32, 60, 0.84);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
   border: 2.5px solid rgba(255, 255, 255, 0.38);
@@ -320,7 +320,7 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin-bottom: 9px;
+  margin-bottom: 8px;
   padding: 0 4px;
 }
 .prep-title {
@@ -336,22 +336,22 @@ body {
 
 .merge-grid {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  gap: 8px;
-  margin-bottom: 10px;
+  grid-template-columns: repeat(10, 1fr);
+  gap: 6px;
+  margin-bottom: 9px;
 }
 
 .merge-slot {
   position: relative;
-  height: 70px;
-  border-radius: 16px;
-  border: 2.5px dashed rgba(255, 255, 255, 0.32);
+  height: 56px;
+  border-radius: 13px;
+  border: 2px dashed rgba(255, 255, 255, 0.32);
   background: rgba(255, 255, 255, 0.08);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
+  gap: 1px;
   cursor: pointer;
   overflow: visible;
   transition: transform 0.12s ease, border-color 0.15s ease, box-shadow 0.15s ease;
@@ -1830,19 +1830,36 @@ body.is-aiming #cam-control-bar {
     font-size: 11.5px;
   }
   .merge-grid {
+    grid-template-columns: repeat(5, 1fr);
     gap: 5px;
-    margin-bottom: 8px;
+    margin-bottom: 7px;
   }
   .merge-slot {
-    height: 54px;
-    border-radius: 12px;
-    border-width: 2px;
+    height: 44px;
+    border-radius: 10px;
+    border-width: 1.8px;
+  }
+  .ms-remove-btn {
+    width: 18px;
+    height: 18px;
+    top: -5px;
+    right: -5px;
+    font-size: 9.5px;
+  }
+  .ms-merge-dot {
+    font-size: 8.5px;
+    top: 2px;
+    left: 2px;
+    padding: 0 3px;
   }
   .ms-icon {
-    font-size: 19px;
+    font-size: 16px;
   }
   .ms-lv {
-    font-size: 11px;
+    font-size: 10px;
+  }
+  .ms-empty {
+    font-size: 9.5px;
   }
   .ms-name {
     display: none;
@@ -1971,8 +1988,13 @@ body.is-aiming #cam-control-bar {
   .prep-header {
     display: none;
   }
+  .merge-grid {
+    grid-template-columns: repeat(10, 1fr);
+    gap: 4px;
+    margin-bottom: 5px;
+  }
   .merge-slot {
-    height: 42px;
+    height: 34px;
   }
   .prep-actions {
     display: flex;

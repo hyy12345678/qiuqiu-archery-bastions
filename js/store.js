@@ -12,6 +12,7 @@
   const STORAGE_KEY = 'qiuqiu_archery_bastions_store_v3';
 
   const MAX_ARCHER_TIER = 10;
+  const ROSTER_SIZE = 20;
 
   /** Archer tier stats (Lv.1 ~ Lv.10 Merge Evolution with unique escalating perks!) */
   const ARCHER_TIERS = {
@@ -338,9 +339,9 @@
         unlockedLevel: 0,
         currentLevel: 0,
         stars: {},
-        // 6 Blue Castle Archer Slots: null = empty, 1..4 = archer tier!
+        // 20 Blue Castle Archer Slots: null = empty, 1..10 = archer tier!
         // Starts with 3 x Lv.1 Archers ready to merge or fight!
-        roster: [1, 1, 1, null, null, null],
+        roster: [1, 1, 1].concat(new Array(ROSTER_SIZE - 3).fill(null)),
         upgrades: {
           damage: 0,
           armor: 0,
@@ -372,8 +373,13 @@
           merged.skins = Object.assign({}, def.skins, p.skins || {});
           merged.equippedSkins = Object.assign({}, def.equippedSkins, p.equippedSkins || {});
           merged.stars = Object.assign({}, p.stars || {});
-          if (!Array.isArray(merged.roster) || merged.roster.length !== 6) {
+          if (!Array.isArray(merged.roster)) {
             merged.roster = def.roster.slice();
+          } else if (merged.roster.length < ROSTER_SIZE) {
+            // Preserve all existing recruited/evolved soldiers when upgrading 6 -> 20 slots!
+            merged.roster = merged.roster.concat(new Array(ROSTER_SIZE - merged.roster.length).fill(null));
+          } else if (merged.roster.length > ROSTER_SIZE) {
+            merged.roster = merged.roster.slice(0, ROSTER_SIZE);
           }
           // Guarantee at least 1 archer exists so player can never be empty-handed
           if (!merged.roster.some((r) => r && r >= 1)) {
@@ -447,7 +453,7 @@
       return item.cost || 0;
     }
 
-    /** Roster Helpers (6 Castle Slots!) */
+    /** Roster Helpers (20 Castle Slots!) */
     getRoster() {
       return this.data.roster;
     }
@@ -467,7 +473,7 @@
 
     /** Dismiss/remove a recruited soldier from a slot & refund ⭐ points! */
     dismissSlot(slotIdx) {
-      if (slotIdx < 0 || slotIdx >= 6) return { ok: false, reason: '无效阵位' };
+      if (slotIdx < 0 || slotIdx >= ROSTER_SIZE) return { ok: false, reason: '无效阵位' };
       const tier = this.data.roster[slotIdx];
       if (!tier) return { ok: false, reason: '该阵位本来就是空的哦！' };
       if (this.countArchers() <= 1) {
@@ -476,7 +482,7 @@
       const info = ARCHER_TIERS[tier] || ARCHER_TIERS[1];
       const refund = this.getDismissRefund(tier);
       this.data.roster[slotIdx] = null;
-      this.addPoints(refund, '🔄 遣散 Lv.' + tier + ' ' + info.name + ' 返还');
+      this.addPoints(refund, '🔄 删除 Lv.' + tier + ' ' + info.name + ' 返还');
       this.save();
       return { ok: true, slot: slotIdx, tier, refund, name: info.name };
     }
@@ -484,7 +490,7 @@
     /** Recruit an archer of given tier into the first empty castle slot */
     recruitArcher(tier, cost) {
       const slot = this.findEmptySlot();
-      if (slot < 0) return { ok: false, reason: '6 个阵位已满！可先合成或点「🗑️ 遣散」腾出空位！' };
+      if (slot < 0) return { ok: false, reason: ROSTER_SIZE + ' 个阵位已满！可先合成或点「🗑️ 删除士兵」腾出空位！' };
       const defaultCosts = { 1: 40, 2: 80, 3: 160, 4: 300, 5: 520 };
       const price = cost !== undefined ? cost : defaultCosts[tier] || 40;
       if (!this.spendPoints(price, '🏹 招募 Lv.' + tier + ' 弓箭手')) {
@@ -497,7 +503,7 @@
 
     /** Merge or Swap two castle slots! Returns { action: 'merge' | 'swap' | 'none', targetSlot, newTier } */
     interactSlots(fromIdx, toIdx) {
-      if (fromIdx === toIdx || fromIdx < 0 || toIdx < 0 || fromIdx >= 6 || toIdx >= 6) {
+      if (fromIdx === toIdx || fromIdx < 0 || toIdx < 0 || fromIdx >= ROSTER_SIZE || toIdx >= ROSTER_SIZE) {
         return { action: 'none' };
       }
       const a = this.data.roster[fromIdx];
@@ -524,7 +530,7 @@
     autoMergeOne() {
       for (let tier = 1; tier < MAX_ARCHER_TIER; tier++) {
         const indices = [];
-        for (let i = 0; i < 6; i++) {
+        for (let i = 0; i < ROSTER_SIZE; i++) {
           if (this.data.roster[i] === tier) indices.push(i);
         }
         if (indices.length >= 2) {
@@ -537,7 +543,7 @@
     hasMergeablePair() {
       for (let tier = 1; tier < MAX_ARCHER_TIER; tier++) {
         let count = 0;
-        for (let i = 0; i < 6; i++) {
+        for (let i = 0; i < ROSTER_SIZE; i++) {
           if (this.data.roster[i] === tier) count++;
         }
         if (count >= 2) return true;
@@ -594,6 +600,7 @@
   }
 
   global.QiuqiuMaxArcherTier = MAX_ARCHER_TIER;
+  global.QiuqiuRosterSize = ROSTER_SIZE;
   global.QiuqiuArchersTiers = ARCHER_TIERS;
   global.QiuqiuMallCatalog = MALL_CATALOG;
   global.QiuqiuStore = new StoreManager();
