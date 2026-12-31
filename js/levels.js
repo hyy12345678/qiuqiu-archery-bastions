@@ -101,9 +101,9 @@
     const archers = [];
     const trimType = biome === 'desert' ? 'roof_green' : 'merlon';
 
-    // Wide ground stone foundation platform for the 6 Blue Archers
-    blocks.push(block(-9.7, baseY, 4.8, 2.2, 'stone', { d: 3.8 }));
-    blocks.push(block(-7.55, baseY + 2.2, 0.55, 0.65, trimType, { d: 3.7 }));
+    // Wide ground stone foundation platform for the 6 Blue Archers (zero overlap with flank towers!)
+    blocks.push(block(-9.7, baseY, 4.8, 2.2, 'stone', { d: 2.6 }));
+    blocks.push(block(-7.58, baseY + 2.2, 0.52, 0.65, trimType, { d: 2.55 }));
 
     // Placeholder initial archers (overridden by persistent 6-slot merge roster in game.js)
     archers.push({ x: -8.9, y: baseY + 2.2, z: 0.95, role: 'archer' });
@@ -111,27 +111,27 @@
     archers.push({ x: -8.9, y: baseY + 2.2, z: -0.95, role: 'archer' });
 
     if (tiers >= 2) {
-      // Iconic cylindrical Round Stone Watchtower placed cleanly on the LEFT flank (z = -2.2)
-      // so it frames Thor heroically without ever blocking the center archers!
-      blocks.push(block(-11.2, baseY, 2.5, 4.6, 'round_tower', { d: 2.5, z: -2.2 }));
-      ladders.push({ x: -9.9, y: baseY + 2.2, h: 2.45, z: -1.1, side: 'right' });
+      // Iconic cylindrical Round Stone Watchtower placed cleanly on the LEFT flank (z = -2.5)
+      // Zero intersection with center platform -> zero mobile Z-fighting!
+      blocks.push(block(-11.2, baseY, 2.3, 4.6, 'round_tower', { d: 2.3, z: -2.5 }));
+      ladders.push({ x: -9.9, y: baseY + 2.2, h: 2.45, z: -1.32, side: 'right' });
 
       if (hasThor) {
-        archers.push({ x: -11.2, y: baseY + 4.6, z: -2.2, role: 'thor' });
+        archers.push({ x: -11.2, y: baseY + 4.6, z: -2.5, role: 'thor' });
       }
-      flags.push({ x: -12.1, y: baseY + 4.6, z: -2.9, team: 'blue' });
+      flags.push({ x: -12.1, y: baseY + 4.6, z: -3.1, team: 'blue' });
     }
 
     if (tiers >= 3) {
-      blocks.push(block(-6.6, baseY, 1.8, 1.35, 'stone_dark', { d: 3.2 }));
-      blocks.push(block(-5.9, baseY + 1.35, 0.48, 0.6, 'wood_wall', { d: 3.0, hp: 90 }));
-      flags.push({ x: -7.7, y: baseY + 2.2, z: -1.6, team: 'blue' });
+      blocks.push(block(-6.38, baseY, 1.8, 1.35, 'stone_dark', { d: 2.5 }));
+      blocks.push(block(-5.75, baseY + 1.35, 0.48, 0.6, 'wood_wall', { d: 2.4, hp: 90 }));
+      flags.push({ x: -7.7, y: baseY + 2.2, z: -1.2, team: 'blue' });
     }
 
     if (hasWizard) {
-      // Ice Wizard stands on a raised crystal turret on the RIGHT flank (z = +2.25)
-      blocks.push(block(-10.8, baseY, 2.0, 3.8, 'stone_dark', { d: 2.0, z: 2.25 }));
-      archers.push({ x: -10.8, y: baseY + 3.8, z: 2.25, role: 'wizard' });
+      // Ice Wizard stands on a raised crystal turret on the RIGHT flank (z = +2.35, zero overlap!)
+      blocks.push(block(-10.8, baseY, 1.9, 3.8, 'stone_dark', { d: 1.9, z: 2.35 }));
+      archers.push({ x: -10.8, y: baseY + 3.8, z: 2.35, role: 'wizard' });
     }
 
     return { blocks, ladders, flags, archers };
@@ -273,7 +273,7 @@
           block(7.8, 2.0, 2.6, 2.4, 'stone', { d: 3.4 }),
           block(7.8, 4.4, 2.4, 2.3, 'wood', { d: 3.1, hp: 80 }),
           block(6.8, 6.7, 0.55, 0.65, 'roof_green', { d: 3.2 }),
-          block(10.5, 2.0, 2.6, 2.1, 'stone_dark', { d: 3.4 }),
+          block(10.4, 2.0, 2.3, 2.1, 'stone_dark', { d: 3.4 }),
           block(13.2, 2.0, 3.2, 3.6, 'stone', { d: 3.5 }),
           block(13.2, 5.6, 2.8, 2.9, 'stone', { d: 3.3 }),
           block(12.0, 8.5, 0.65, 0.7, 'roof_green', { d: 3.4 })
@@ -392,7 +392,7 @@
         const y0 = 2.2;
         const redBlocks = [
           block(6.8, y0, 0.85, 3.6, 'wood_wall', { d: 3.5, hp: 85 }),
-          block(9.2, y0, 3.6, 2.2, 'stone', { d: 3.6 }),
+          block(9.05, y0, 3.4, 2.2, 'stone', { d: 3.6 }),
           block(7.7, y0 + 2.2, 0.55, 0.65, 'roof_green', { d: 3.5 }),
           // Grand Boss Pedestal
           block(13.0, y0, 4.4, 4.4, 'stone', { d: 3.8 }),
@@ -454,8 +454,8 @@
         const blue = makeBlueCastle(2.1, 3, true, true, 'snow');
         const y0 = 2.4;
         const redBlocks = [
-          block(10.6, y0, 4.4, 2.4, 'stone', { d: 3.6 }),
-          block(8.7, y0 + 2.4, 0.55, 0.65, 'merlon', { d: 3.4 }),
+          block(9.8, y0, 3.4, 2.4, 'stone', { d: 3.6 }),
+          block(8.4, y0 + 2.4, 0.55, 0.65, 'merlon', { d: 3.4 }),
           block(13.2, y0, 3.3, 5.2, 'round_tower', { d: 3.3 })
         ];
         const ships = [{ x: 2.6, z: 0.0 }]; // Viking Longship floating in the sea gap!
@@ -514,7 +514,7 @@
         const redBlocks = [
           block(7.7, y0, 3.0, 2.2, 'stone', { d: 3.5 }),
           block(6.4, y0 + 2.2, 0.55, 0.9, 'wood_wall', { d: 3.3, hp: 85 }),
-          block(10.8, y0, 3.2, 4.2, 'wood', { d: 3.4, hp: 95 }),
+          block(10.7, y0, 2.9, 4.2, 'wood', { d: 3.4, hp: 95 }),
           block(14.0, y0, 3.6, 6.2, 'stone_dark', { d: 3.6 }),
           block(12.5, y0 + 6.2, 0.55, 0.65, 'merlon', { d: 3.4 })
         ];
@@ -574,7 +574,7 @@
         const redBlocks = [
           block(7.8, y0, 3.2, 2.2, 'wood', { d: 3.5, hp: 95 }),
           block(6.5, y0 + 2.2, 0.55, 0.9, 'wood_wall', { d: 3.3, hp: 85 }),
-          block(11.4, y0, 3.6, 4.0, 'stone', { d: 3.6 }),
+          block(11.15, y0, 3.0, 4.0, 'stone', { d: 3.6 }),
           block(14.6, y0, 3.8, 6.4, 'stone_dark', { d: 3.8 }),
           block(13.0, y0 + 6.4, 0.6, 0.7, 'merlon', { d: 3.6 })
         ];
@@ -635,9 +635,9 @@
         const y0 = 3.4;
         const redBlocks = [
           block(6.4, y0, 0.9, 3.4, 'wood_wall', { d: 3.6, hp: 100 }),
-          block(8.8, y0, 3.6, 2.2, 'stone_dark', { d: 3.6 }),
-          block(11.6, y0, 2.6, 4.4, 'wood', { d: 3.4, hp: 105 }),
-          block(10.5, y0 + 4.4, 0.55, 0.8, 'wood_wall', { d: 3.2, hp: 75 }),
+          block(8.75, y0, 3.2, 2.2, 'stone_dark', { d: 3.6 }),
+          block(11.4, y0, 1.98, 4.4, 'wood', { d: 3.4, hp: 105 }),
+          block(10.6, y0 + 4.4, 0.55, 0.8, 'wood_wall', { d: 3.2, hp: 75 }),
           block(14.5, y0, 4.2, 6.6, 'stone_dark', { d: 3.8 }),
           block(12.7, y0 + 6.6, 0.6, 0.7, 'merlon', { d: 3.6 })
         ];
@@ -701,9 +701,9 @@
         const y0 = 3.8;
         const redBlocks = [
           block(6.4, y0, 0.9, 3.3, 'wood_wall', { d: 3.6, hp: 105 }),
-          block(8.7, y0, 3.6, 2.2, 'stone', { d: 3.6 }),
-          block(11.3, y0, 2.8, 4.5, 'wood', { d: 3.4, hp: 110 }),
-          block(10.1, y0 + 4.5, 0.55, 0.8, 'wood_wall', { d: 3.2, hp: 80 }),
+          block(8.65, y0, 3.0, 2.2, 'stone', { d: 3.6 }),
+          block(11.2, y0, 1.96, 4.5, 'wood', { d: 3.4, hp: 110 }),
+          block(10.35, y0 + 4.5, 0.55, 0.8, 'wood_wall', { d: 3.2, hp: 80 }),
           block(14.5, y0, 4.6, 5.0, 'stone_dark', { d: 3.9 }),
           block(14.8, y0 + 5.0, 3.4, 3.4, 'round_tower', { d: 3.4 })
         ];

@@ -62,13 +62,19 @@
       map: Tex ? Tex.bannerBlue : null,
       color: 0xffffff,
       roughness: 0.65,
-      side: THREE.DoubleSide
+      side: THREE.DoubleSide,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2
     }),
     bannerRed: new THREE.MeshStandardMaterial({
       map: Tex ? Tex.bannerRed : null,
       color: 0xffffff,
       roughness: 0.65,
-      side: THREE.DoubleSide
+      side: THREE.DoubleSide,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2
     }),
 
     // Glossy Toy Rubber-Man Characters (smooth shading for adorable mobile-game polish!)
@@ -325,11 +331,11 @@
     lip.receiveShadow = true;
     group.add(lip);
 
-    // Vibrant emerald grass plateau top
+    // Vibrant emerald grass plateau top (sits cleanly 0.02 below baseY so castle plinths never Z-fight!)
     const capGeo = new THREE.CylinderGeometry(1.02, 1.04, 0.34, 8, 1);
     capGeo.scale(rx, 1, rz);
     const cap = new THREE.Mesh(capGeo, SharedMats.grass);
-    cap.position.set(x, y - 0.16, 0);
+    cap.position.set(x, y - 0.19, 0);
     cap.receiveShadow = true;
     group.add(cap);
 
@@ -675,33 +681,32 @@
       cyl.receiveShadow = true;
       group.add(cyl);
 
-      // Molded circular stone base ring & upper corbel rim
-      const baseRing = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.1, r * 1.14, 0.26, 16), trimMat);
-      baseRing.position.y = -h / 2 + 0.13;
-      const topRim = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.12, r * 1.04, 0.34, 16), trimMat);
-      topRim.position.y = h / 2 - 0.17;
-      topRim.castShadow = true;
+      // Molded circular stone base ring & upper corbel rim (non-coplanar offsets prevent mobile Z-fighting!)
+      const baseRing = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.1, r * 1.14, 0.24, 16), trimMat);
+      baseRing.position.y = -h / 2 + 0.16;
+      const topRim = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.12, r * 1.04, 0.3, 16), trimMat);
+      topRim.position.y = h / 2 - 0.2;
       topRim.receiveShadow = true;
       group.add(baseRing, topRim);
 
-      // Circular warm wooden deck on top!
+      // Circular warm wooden deck resting cleanly on top (zero coplanar overlap!)
       const deck = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.94, r * 0.94, 0.08, 16), SharedMats.woodDeck);
-      deck.position.y = h / 2 + 0.02;
+      deck.position.y = h / 2 + 0.045;
       deck.receiveShadow = true;
       group.add(deck);
 
       // Ring of 8 chunky medieval crenellation battlements around top rim!
       for (let i = 0; i < 8; i++) {
         const ang = (i / 8) * Math.PI * 2;
-        const mTooth = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.48, 0.44), trimMat);
-        mTooth.position.set(Math.cos(ang) * (r * 0.96), h / 2 + 0.22, Math.sin(ang) * (r * 0.96));
+        const mTooth = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.44, 0.44), trimMat);
+        mTooth.position.set(Math.cos(ang) * (r * 0.96), h / 2 + 0.27, Math.sin(ang) * (r * 0.96));
         mTooth.rotation.y = -ang;
         mTooth.castShadow = true;
         group.add(mTooth);
       }
 
-      // Hanging Heraldic Team Banner facing the battlefield
-      const bannerFaceX = isBlueSide ? r + 0.06 : -r - 0.06;
+      // Hanging Heraldic Team Banner facing the battlefield (clear depth offset for mobile GPUs!)
+      const bannerFaceX = isBlueSide ? r + 0.12 : -r - 0.12;
       const banner = new THREE.Mesh(
         new THREE.PlaneGeometry(0.95, 1.45),
         isBlueSide ? SharedMats.bannerBlue : SharedMats.bannerRed
@@ -720,29 +725,29 @@
     if (type === 'stone' || type === 'stone_dark') {
       const trimMat = cfg.goldSkin ? SharedMats.gold : SharedMats.stoneTrim;
 
-      // Molded stone base plinth & top cornice ledge
-      const plinth = new THREE.Mesh(new THREE.BoxGeometry(w + 0.24, 0.24, d + 0.24), trimMat);
-      plinth.position.y = -h / 2 + 0.12;
+      // Molded stone base plinth & top cornice ledge (offset cleanly from ±h/2 to eliminate mobile Z-fighting!)
+      const plinth = new THREE.Mesh(new THREE.BoxGeometry(w + 0.24, 0.22, d + 0.24), trimMat);
+      plinth.position.y = -h / 2 + 0.15;
       plinth.receiveShadow = true;
-      const cornice = new THREE.Mesh(new THREE.BoxGeometry(w + 0.22, 0.22, d + 0.22), trimMat);
-      cornice.position.y = h / 2 - 0.11;
+      const cornice = new THREE.Mesh(new THREE.BoxGeometry(w + 0.22, 0.2, d + 0.22), trimMat);
+      cornice.position.y = h / 2 - 0.15;
       cornice.receiveShadow = true;
       group.add(plinth, cornice);
 
-      // Warm wooden floorboard deck inset on top (signature Archery Bastions detail!)
+      // Warm wooden floorboard deck resting cleanly on top of stone block (zero coplanar intersection!)
       if (w >= 2.2) {
         const deck = new THREE.Mesh(
           new THREE.BoxGeometry(w - 0.18, 0.08, d - 0.18),
           SharedMats.woodDeck
         );
-        deck.position.y = h / 2 + 0.02;
+        deck.position.y = h / 2 + 0.045;
         deck.receiveShadow = true;
         group.add(deck);
       }
 
       // Classical corner pilasters on tall stone towers (h >= 2.5)
       if (h >= 2.5 && w >= 2.4) {
-        const colGeo = new THREE.CylinderGeometry(0.18, 0.22, h - 0.3, 8);
+        const colGeo = new THREE.CylinderGeometry(0.18, 0.22, h - 0.36, 8);
         const cx = w / 2 - 0.1;
         const cz = d / 2 - 0.1;
         [
@@ -756,8 +761,8 @@
           group.add(col);
         });
 
-        // Hanging Heraldic Team Banner facing the battlefield!
-        const bannerFaceX = isBlueSide ? w / 2 + 0.04 : -w / 2 - 0.04;
+        // Hanging Heraldic Team Banner facing the battlefield (clear offset for mobile depth buffer!)
+        const bannerFaceX = isBlueSide ? w / 2 + 0.11 : -w / 2 - 0.11;
         const banner = new THREE.Mesh(
           new THREE.PlaneGeometry(1.05, 1.55),
           isBlueSide ? SharedMats.bannerBlue : SharedMats.bannerRed
@@ -767,14 +772,14 @@
         group.add(banner);
       }
 
-      // Arched wooden castle gate on ground-floor wide stone bases
+      // Arched wooden castle gate on ground-floor wide stone bases (cleanly proud of stone face!)
       if (w >= 4.2 && h >= 2.0 && y <= 4.5) {
-        const gateFaceX = isBlueSide ? w / 2 + 0.03 : -w / 2 - 0.03;
-        const gate = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.35, 1.15), SharedMats.woodDark);
-        gate.position.set(gateFaceX, -h / 2 + 0.72, 0);
-        const arch = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.58, 0.1, 10), SharedMats.woodDark);
+        const gateFaceX = isBlueSide ? w / 2 + 0.09 : -w / 2 - 0.09;
+        const gate = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.35, 1.15), SharedMats.woodDark);
+        gate.position.set(gateFaceX, -h / 2 + 0.74, 0);
+        const arch = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.58, 0.12, 10), SharedMats.woodDark);
         arch.rotation.z = Math.PI / 2;
-        arch.position.set(gateFaceX, -h / 2 + 1.36, 0);
+        arch.position.set(gateFaceX, -h / 2 + 1.38, 0);
         group.add(gate, arch);
       }
     } else if (type === 'merlon') {

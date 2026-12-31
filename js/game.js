@@ -123,7 +123,8 @@
       this.scene.background = new THREE.Color(0x5ecbff);
       this.scene.fog = new THREE.FogExp2(0x9ee5ff, 0.0042);
 
-      this.camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.5, 320);
+      // Tight near=2.0 / far=260 quadruples mobile depth-buffer precision to prevent Z-fighting flicker!
+      this.camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 2.0, 260);
       this.camera.position.copy(this.camPos);
       this.camera.lookAt(this.camLook);
 
@@ -142,7 +143,8 @@
       this.sunLight.shadow.camera.right = d;
       this.sunLight.shadow.camera.top = d;
       this.sunLight.shadow.camera.bottom = -d;
-      this.sunLight.shadow.bias = -0.0005;
+      this.sunLight.shadow.bias = -0.0012;
+      this.sunLight.shadow.normalBias = 0.08;
       this.scene.add(this.sunLight);
 
       const fillLight = new THREE.DirectionalLight(0x88d4ff, 0.3);
@@ -301,16 +303,16 @@
         }
       }
 
-      // 2. Add unlocked Heroes on their flanking towers (Thor left z=-2.2, Wizard right z=+2.25)
+      // 2. Add unlocked Heroes on their flanking towers (Thor left z=-2.5, Wizard right z=+2.35)
       if (this.currentLevelData.thorUnlocked) {
-        const thor = Models.createUnit({ x: -11.2, y: baseY + 4.6, z: -2.2, role: 'thor' }, 'blue');
+        const thor = Models.createUnit({ x: -11.2, y: baseY + 4.6, z: -2.5, role: 'thor' }, 'blue');
         thor.hp += armorBonus;
         thor.maxHp += armorBonus;
         this.blueUnitsGroup.add(thor.root);
         this.blueUnits.push(thor);
       }
       if (this.currentLevelData.frostUnlocked) {
-        const wiz = Models.createUnit({ x: -10.8, y: baseY + 3.8, z: 2.25, role: 'wizard' }, 'blue');
+        const wiz = Models.createUnit({ x: -10.8, y: baseY + 3.8, z: 2.35, role: 'wizard' }, 'blue');
         wiz.hp += armorBonus;
         wiz.maxHp += armorBonus;
         this.blueUnitsGroup.add(wiz.root);
