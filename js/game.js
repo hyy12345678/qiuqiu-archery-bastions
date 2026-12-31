@@ -1422,11 +1422,14 @@
 
     _spawnProjectile(cfg) {
       const starSkin = !!Store.data.equippedSkins.skin_star_arrows;
+      const tierInfo = cfg.team === 'blue' ? ArcherTiers[cfg.tier || 1] : null;
+      const arrowVisualType =
+        cfg.type === 'normal' && tierInfo && tierInfo.explosiveArrow ? 'fire' : cfg.type;
       let mesh;
       if (cfg.type === 'thor') mesh = Models.createThorHammerMesh(1.25);
       else if (cfg.type === 'frost') mesh = Models.createFrostShardMesh();
       else if (cfg.type === 'firework') mesh = Models.createFireworkMesh();
-      else mesh = Models.createArrowMesh(cfg.team, cfg.type, false, starSkin);
+      else mesh = Models.createArrowMesh(cfg.team, arrowVisualType, false, starSkin);
 
       mesh.position.copy(cfg.origin);
       this.scene.add(mesh);
@@ -1538,10 +1541,13 @@
           if (p.pos.y <= 0.08 || Math.abs(p.pos.x) > 48 || p.age > 6.0) {
             if (p.pos.y <= 0.15 && Math.abs(p.pos.x) <= 44) {
               const splashPt = new THREE.Vector3(p.pos.x, 0.25, 0);
+              const tInfo = p.team === 'blue' ? ArcherTiers[p.tier || 1] : null;
               if (p.type === 'thor') this._triggerThorStrike(splashPt);
               else if (p.type === 'frost') this._triggerFrostBlast(splashPt);
               else if (p.type === 'firework') this._triggerFireworkBlast(splashPt);
-              else if (!this.currentBiome.isDesert) this.effects.spawnWaterSplash(p.pos);
+              else if (p.type === 'normal' && tInfo && tInfo.explosiveArrow) {
+                this._triggerExplosiveArrowBlast(splashPt, tInfo, null);
+              } else if (!this.currentBiome.isDesert) this.effects.spawnWaterSplash(p.pos);
             }
             this._removeProjectile(i);
             hit = true;
@@ -1670,11 +1676,14 @@
 
     _handleSurfaceImpact(p, hitPos, isWoodSurface) {
       const idx = this.projectiles.indexOf(p);
+      const tInfo = p.team === 'blue' ? ArcherTiers[p.tier || 1] : null;
       if (p.type === 'thor') this._triggerThorStrike(hitPos);
       else if (p.type === 'frost') this._triggerFrostBlast(hitPos);
       else if (p.type === 'firework') this._triggerFireworkBlast(hitPos);
       else if (p.type === 'fire') this._triggerFireExplosion(hitPos, p.team);
-      else {
+      else if (p.type === 'normal' && tInfo && tInfo.explosiveArrow) {
+        this._triggerExplosiveArrowBlast(hitPos, tInfo, null);
+      } else {
         Audio.playHitWood();
         this.effects.spawnHitChips(hitPos, isWoodSurface ? 0xc9803c : this.currentBiome.grass, 5);
         this._stickArrowToWorld(p);
@@ -1744,7 +1753,9 @@
             'popup-frost'
           );
         }
-        if (tierInfo.fireSplash) {
+        if (tierInfo.explosiveArrow) {
+          this._triggerExplosiveArrowBlast(p.pos.clone(), tierInfo, unit);
+        } else if (tierInfo.fireSplash) {
           this._triggerTierMiniSplash(p.pos.clone(), 'fire', tierInfo.fireSplash, unit);
         }
         if (tierInfo.lightningSplash) {
@@ -1759,6 +1770,37 @@
       }
 
       if (idx >= 0) this._removeProjectile(idx);
+    }
+
+    /** Full 3D Explosive Arrow detonation for Lv.7 (爆破三连王) & Lv.10 (终极圣光神王)! */
+    _triggerExplosiveArrowBlast(center, tierInfo, excludeUnit) {
+      Audio.playFireExplosion();
+      this.effects.spawnFireExplosion(center);
+      const radius = (tierInfo && tierInfo.explosionRadius) || 3.3;
+      this.effects._spawnShockwave(center, 0xffd23f, radius, 0.42);
+      this.effects.spawnPopup(new THREE.Vector3(center.x, center.y + 1.6, center.z), '💥 爆破!', 'popup-tnt');
+      this.shakeIntensity = Math.max(this.shakeIntensity, 0.56);
+
+      const dmgMult = 1 + (Store.data.upgrades.damage || 0) * 0.16;
+      const baseBlast = Math.round(((tierInfo && tierInfo.explosionDmg) || 42) * dmgMult);
+
+      this.redUnits.forEach((u) => {
+        if (!u.alive || u === excludeUnit) return;
+        const dist = Math.hypot(u.root.position.x - center.x, u.root.position.y + 0.9 - center.y);
+        if (dist <= radius) {
+          const dmg = Math.max(12, Math.round(baseBlast * (1 - (dist / radius) * 0.35)));
+          this._damageUnit(u, dmg, false, u.root.position.x >= center.x ? 1 : -1, '💥 -' + dmg);
+        }
+      });
+
+      this.blocks.forEach((blk) => {
+        if (blk.destroyed || !blk.destructible) return;
+        if (Math.hypot(blk.x - center.x, blk.y + blk.h / 2 - center.y) <= radius + Math.max(blk.w, blk.h) * 0.4) {
+          this._damageBlock(blk, 78);
+        }
+      });
+
+      this._igniteNearbyTnt(center, radius);
     }
 
     /** Mini elemental splash triggered by Lv.6 (Flame), Lv.9 (Thunder), and Lv.10 (Celestial) archers! */
@@ -1808,8 +1850,11 @@
       else Audio.playHitStone();
       this.effects.spawnHitChips(p.pos, isWood ? 0xc9803c : 0xd0d8e4, 6);
 
+      const tInfo = p.team === 'blue' ? ArcherTiers[p.tier || 1] : null;
       if (p.type === 'fire') {
         this._triggerFireExplosion(p.pos.clone(), p.team);
+      } else if (p.type === 'normal' && tInfo && tInfo.explosiveArrow) {
+        this._triggerExplosiveArrowBlast(p.pos.clone(), tInfo, null);
       } else {
         this.shakeIntensity = Math.max(this.shakeIntensity, 0.14);
         if (block.destructible) {

@@ -48,10 +48,11 @@
       perk: '双发+破盾+附魔火箭溅射', color: '#f97316'
     },
     7: {
-      tier: 7, name: '疾风三连王', icon: '🌪️', hp: 470, dmg: 76, arrows: 3,
+      tier: 7, name: '爆破三连王', icon: '💥', hp: 470, dmg: 76, arrows: 3,
       spreadMult: 0.65, headshotMult: 2.35, critChance: 0.26, pierceShield: true,
-      trailColor: 0x38e8ff, refund: 320,
-      perk: '三发连珠+破盾精准', color: '#06b6d4'
+      explosiveArrow: true, explosionDmg: 42, explosionRadius: 3.3,
+      trailColor: 0xff7a2e, refund: 320,
+      perk: '三发爆炸箭+破盾·命中范围爆破!', color: '#06b6d4'
     },
     8: {
       tier: 8, name: '寒霜魔导弓', icon: '❄️', hp: 570, dmg: 92, arrows: 3,
@@ -68,8 +69,9 @@
     10: {
       tier: 10, name: '终极圣光神王', icon: '☀️', hp: 900, dmg: 112, arrows: 4,
       spreadMult: 0.52, headshotMult: 2.5, critChance: 0.35, pierceShield: true,
-      fireSplash: 34, lightningSplash: 38, trailColor: 0xffe85c, refund: 720,
-      perk: '四发神箭+破盾+烈焰天雷双附魔!', color: '#fde047'
+      explosiveArrow: true, explosionDmg: 52, explosionRadius: 3.6,
+      lightningSplash: 38, trailColor: 0xffe85c, refund: 720,
+      perk: '四发爆炸神箭+破盾+天雷双附魔!', color: '#fde047'
     }
   };
 
