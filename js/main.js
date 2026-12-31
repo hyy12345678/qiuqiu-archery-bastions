@@ -185,9 +185,9 @@
       selectedSlotIdx = -1;
       dismissMode = false;
       if (res.ok) {
-        showPrepToast('🗑️ 已遣散 Lv.' + res.tier + ' ' + res.name + '，返还 +' + res.refund + ' ⭐！');
+        showPrepToast('🗑️ 已删除 Lv.' + res.tier + ' ' + res.name + '，返还 +' + res.refund + ' ⭐！');
       } else {
-        showPrepToast('💡 ' + (res.reason || '无法移除'));
+        showPrepToast('💡 ' + (res.reason || '无法删除'));
       }
       renderMergeGrid();
     }
@@ -220,7 +220,7 @@
         if (tier) {
           const info = ArcherTiers[tier] || ArcherTiers[1];
           const canMerge = !dismissMode && tier < MAX_ARCHER_TIER && tierCounts[tier] >= 2;
-          const showRemove = archerCount > 1 && (dismissMode || selectedSlotIdx === i);
+          const showRemove = archerCount > 1;
           cell.className =
             'merge-slot filled tier-' +
             tier +
@@ -243,7 +243,7 @@
             (info.perk || '');
           cell.innerHTML =
             (canMerge ? '<span class="ms-merge-dot">可合</span>' : '') +
-            (showRemove ? '<span class="ms-remove-btn" title="移除该士兵并返还积分">✕</span>' : '') +
+            (showRemove ? '<span class="ms-remove-btn" title="删除该士兵并返还积分">✕</span>' : '') +
             '<span class="ms-icon">' +
             info.icon +
             '</span><span class="ms-lv">Lv.' +
@@ -368,18 +368,18 @@
         const canDismiss = archerCount > 1;
         btnPrepDismiss.disabled = !canDismiss;
         if (!canDismiss) {
-          btnPrepDismiss.textContent = '🗑️ 遣散';
+          btnPrepDismiss.textContent = '🗑️ 删除士兵';
           btnPrepDismiss.classList.remove('active-dismiss');
         } else if (selectedSlotIdx >= 0 && roster[selectedSlotIdx]) {
           const selTier = roster[selectedSlotIdx];
           const refund = Store.getDismissRefund(selTier);
-          btnPrepDismiss.textContent = '🗑️ 移除 Lv.' + selTier + ' (+' + refund + '⭐)';
+          btnPrepDismiss.textContent = '🗑️ 删除 Lv.' + selTier + ' (+' + refund + '⭐)';
           btnPrepDismiss.classList.add('active-dismiss');
         } else if (dismissMode) {
-          btnPrepDismiss.textContent = '✕ 取消遣散';
+          btnPrepDismiss.textContent = '✕ 取消删除';
           btnPrepDismiss.classList.add('active-dismiss');
         } else {
-          btnPrepDismiss.textContent = '🗑️ 遣散';
+          btnPrepDismiss.textContent = '🗑️ 删除士兵';
           btnPrepDismiss.classList.remove('active-dismiss');
         }
       }
@@ -642,9 +642,9 @@
         }
         dismissMode = !dismissMode;
         if (dismissMode) {
-          showPrepToast('🗑️ 点击任意士兵卡片即可遣散并返还 ⭐ 积分！');
+          showPrepToast('🗑️ 点击任意士兵卡片即可删除并返还 ⭐ 积分！');
         } else {
-          showPrepToast('已退出遣散模式');
+          showPrepToast('已退出删除模式');
         }
         renderMergeGrid();
       });
