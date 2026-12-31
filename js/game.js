@@ -405,7 +405,7 @@
       });
 
       const lvIdx = this.currentLevelIndex;
-      const redBlockHpMult = 2.2 + lvIdx * 0.16;
+      const redBlockHpMult = 1.25 + lvIdx * 0.08;
 
       built.blocks.forEach((bCfg) => {
         const cfg = Object.assign({}, bCfg);
@@ -436,15 +436,15 @@
       // Build Blue Units from persistent merge roster + level heroes!
       this._rebuildBlueUnits(-1, 0);
 
-      // Build Red Units with strengthened HP & Armor Defense scaling across Lv.1 ~ Lv.10!
-      const redHpMult = 1.65 + lvIdx * 0.42;
-      const baseRedDef = 0.08 + lvIdx * 0.03;
+      // Build Red Units with balanced kid-friendly HP & light Armor Defense scaling across Lv.1 ~ Lv.10!
+      const redHpMult = 1.15 + lvIdx * 0.14;
+      const baseRedDef = 0.03 + lvIdx * 0.015;
       built.redUnits.forEach((uCfg) => {
         const roleDefBonus =
-          uCfg.role === 'boss' ? 0.15 : uCfg.role === 'shield' ? 0.14 : uCfg.role === 'captain' ? 0.1 : 0;
+          uCfg.role === 'boss' ? 0.08 : uCfg.role === 'shield' ? 0.06 : uCfg.role === 'captain' ? 0.04 : 0;
         const scaledCfg = Object.assign({}, uCfg, {
           hp: Math.round((uCfg.hp || 65) * redHpMult),
-          defense: Math.min(0.52, baseRedDef + roleDefBonus)
+          defense: Math.min(0.25, baseRedDef + roleDefBonus)
         });
         const u = Models.createUnit(scaledCfg, 'red');
         this.levelGroup.add(u.root);
@@ -1430,38 +1430,38 @@
 
       const lvIdx = this.currentLevelIndex;
       const biome = this.currentBiomeKey || 'meadow';
-      const errRad = ((this.currentLevelData.aiErrorDeg || 4.0) * 0.78 * Math.PI) / 180;
-      const pwrJitter = (this.currentLevelData.aiPowerJitter || 0.08) * 0.78;
+      const errRad = ((this.currentLevelData.aiErrorDeg || 4.0) * 0.96 * Math.PI) / 180;
+      const pwrJitter = (this.currentLevelData.aiPowerJitter || 0.08) * 0.96;
 
       Audio.playVolleyRelease(readyShooters.length, 'normal');
 
       const pickEnemyWeapons = (enemy) => {
         if (enemy.role === 'boss') {
-          if (biome === 'snow') return ['enemy_frost', 'enemy_bomb', 'enemy_frost'];
-          if (biome === 'volcano') return ['fire', 'enemy_bomb', 'enemy_lightning'];
-          return ['fire', 'enemy_bomb', 'enemy_lightning'];
+          if (biome === 'snow') return ['enemy_frost', 'enemy_bomb'];
+          if (biome === 'volcano') return ['enemy_bomb', 'enemy_lightning'];
+          return ['fire', 'enemy_lightning'];
         }
         if (enemy.role === 'captain') {
-          if (biome === 'snow') return ['enemy_frost', 'fire'];
-          if (biome === 'volcano') return ['enemy_lightning', 'fire'];
-          return ['enemy_bomb', 'fire'];
+          if (biome === 'snow') return ['enemy_frost'];
+          if (biome === 'volcano') return ['enemy_lightning'];
+          return ['enemy_bomb'];
         }
         if (enemy.role === 'balloon') {
           return ['enemy_bomb'];
         }
-        // Regular Red Archers & Shield Bearers unlock elemental weapons as levels progress!
+        // Regular Red Archers & Shield Bearers keep fun elemental weapons without overwhelming damage!
         const r = Math.random();
         if (biome === 'volcano') {
-          return [r < 0.32 ? 'enemy_lightning' : r < 0.68 ? 'fire' : 'normal'];
+          return [r < 0.28 ? 'enemy_lightning' : r < 0.58 ? 'fire' : 'normal'];
         }
         if (biome === 'snow') {
-          return [r < 0.4 ? 'enemy_frost' : r < 0.62 ? 'fire' : 'normal'];
+          return [r < 0.34 ? 'enemy_frost' : r < 0.55 ? 'fire' : 'normal'];
         }
         if (lvIdx >= 3) {
-          return [r < 0.4 ? 'fire' : 'normal'];
+          return [r < 0.35 ? 'fire' : 'normal'];
         }
         if (lvIdx >= 1) {
-          return [r < 0.3 ? 'fire' : 'normal'];
+          return [r < 0.25 ? 'fire' : 'normal'];
         }
         return ['normal'];
       };
@@ -1793,17 +1793,17 @@
 
     _getBaseArrowDamage(team, type, tier) {
       if (team === 'red') {
-        const lvMult = 1 + this.currentLevelIndex * 0.22;
+        const lvMult = 1 + this.currentLevelIndex * 0.09;
         const base =
           type === 'enemy_lightning'
-            ? 40
+            ? 22
             : type === 'enemy_bomb'
-            ? 38
+            ? 21
             : type === 'fire'
-            ? 36
+            ? 20
             : type === 'enemy_frost'
-            ? 34
-            : 28;
+            ? 18
+            : 16;
         return Math.round(base * lvMult);
       }
       const dmgMult = 1 + (Store.data.upgrades.damage || 0) * 0.18;
@@ -2068,19 +2068,19 @@
         this.effects.spawnPopup(new THREE.Vector3(center.x, center.y + 1.8, center.z), '💣 敌军轰炸!', 'popup-tnt');
         this.shakeIntensity = Math.max(this.shakeIntensity, 0.72);
 
-        const radius = 3.5;
+        const radius = 3.2;
         this.blueUnits.forEach((u) => {
           if (!u.alive) return;
           const dist = Math.hypot(u.root.position.x - center.x, u.root.position.y + 0.9 - center.y);
           if (u === directUnit || dist <= radius) {
-            const d = u === directUnit ? dmg : Math.max(14, Math.round(dmg * 0.78 * (1 - (dist / radius) * 0.35)));
+            const d = u === directUnit ? dmg : Math.max(8, Math.round(dmg * 0.55 * (1 - (dist / radius) * 0.35)));
             this._damageUnit(u, d, false, -1, '💣 -' + d);
           }
         });
         this.blocks.forEach((blk) => {
           if (blk.destroyed || !blk.destructible || blk.x > 0) return;
-          if (Math.hypot(blk.x - center.x, blk.y + blk.h / 2 - center.y) <= radius + 0.6) {
-            this._damageBlock(blk, 75);
+          if (Math.hypot(blk.x - center.x, blk.y + blk.h / 2 - center.y) <= radius + 0.5) {
+            this._damageBlock(blk, 42);
           }
         });
       } else if (weaponType === 'enemy_frost') {
@@ -2089,13 +2089,13 @@
         this.effects.spawnPopup(new THREE.Vector3(center.x, center.y + 1.8, center.z), '❄️ 寒冰箭袭!', 'popup-frost');
         this.shakeIntensity = Math.max(this.shakeIntensity, 0.42);
 
-        const radius = 2.6;
+        const radius = 2.4;
         let frozeOne = false;
         this.blueUnits.forEach((u) => {
           if (!u.alive) return;
           const dist = Math.hypot(u.root.position.x - center.x, u.root.position.y + 0.9 - center.y);
           if (u === directUnit || dist <= radius) {
-            const d = u === directUnit ? dmg : Math.max(12, Math.round(dmg * 0.65));
+            const d = u === directUnit ? dmg : Math.max(7, Math.round(dmg * 0.48));
             this._damageUnit(u, d, false, -1, '❄️ -' + d);
             if (!frozeOne && u.alive && u.role === 'archer') {
               frozeOne = true;
@@ -2112,19 +2112,19 @@
       } else if (weaponType === 'enemy_lightning') {
         Audio.playThorThunder();
         this.effects.spawnThorLightning(center);
-        this.effects._spawnShockwave(center, 0xc084fc, 3.8, 0.48);
+        this.effects._spawnShockwave(center, 0xc084fc, 3.6, 0.48);
         this.effects.spawnPopup(new THREE.Vector3(center.x, center.y + 2.2, center.z), '⚡ 敌军天雷!', 'popup-thor');
         this.shakeIntensity = Math.max(this.shakeIntensity, 0.85);
         this.skyFlashTimer = 0.18;
         this.skyFlashColor = 0xeed4ff;
 
-        const radius = 3.2;
+        const radius = 2.9;
         let stunnedOne = false;
         this.blueUnits.forEach((u) => {
           if (!u.alive) return;
           const dist = Math.hypot(u.root.position.x - center.x, u.root.position.y + 0.9 - center.y);
           if (u === directUnit || dist <= radius) {
-            const d = u === directUnit ? dmg : Math.max(14, Math.round(dmg * 0.72 * (1 - (dist / radius) * 0.3)));
+            const d = u === directUnit ? dmg : Math.max(8, Math.round(dmg * 0.52 * (1 - (dist / radius) * 0.3)));
             this._damageUnit(u, d, false, -1, '⚡ -' + d);
             if (!stunnedOne && u.alive && u.role === 'archer') {
               stunnedOne = true;
@@ -2147,7 +2147,7 @@
       this.shakeIntensity = Math.max(this.shakeIntensity, 0.58);
 
       const radius = 3.4;
-      const mult = team === 'blue' ? 1 + (Store.data.upgrades.damage || 0) * 0.18 : 0.85 + this.currentLevelIndex * 0.18;
+      const mult = team === 'blue' ? 1 + (Store.data.upgrades.damage || 0) * 0.18 : 0.48 + this.currentLevelIndex * 0.06;
       const targets = team === 'blue' ? this.redUnits : this.blueUnits;
 
       targets.forEach((u) => {
