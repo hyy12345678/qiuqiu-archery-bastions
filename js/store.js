@@ -11,12 +11,66 @@
 
   const STORAGE_KEY = 'qiuqiu_archery_bastions_store_v3';
 
-  /** Archer tier stats (Lv.1 ~ Lv.4 Merge Evolution!) */
+  const MAX_ARCHER_TIER = 10;
+
+  /** Archer tier stats (Lv.1 ~ Lv.10 Merge Evolution with unique escalating perks!) */
   const ARCHER_TIERS = {
-    1: { tier: 1, name: '蓝甲新兵', icon: '🏹', hp: 85, dmg: 30, arrows: 1, color: '#3b9eff' },
-    2: { tier: 2, name: '银盔精锐', icon: '⚔️', hp: 125, dmg: 45, arrows: 1, color: '#a8c6e8' },
-    3: { tier: 3, name: '黄金射手', icon: '🌟', hp: 170, dmg: 66, arrows: 1, color: '#ffcb2e' },
-    4: { tier: 4, name: '皇家神箭王', icon: '👑', hp: 230, dmg: 54, arrows: 2, color: '#ff70e0' }
+    1: {
+      tier: 1, name: '蓝甲新兵', icon: '🏹', hp: 85, dmg: 30, arrows: 1,
+      spreadMult: 1.0, headshotMult: 2.0, critChance: 0, refund: 20,
+      perk: '基础齐射弓手', color: '#3b9eff'
+    },
+    2: {
+      tier: 2, name: '银盔精锐', icon: '⚔️', hp: 125, dmg: 45, arrows: 1,
+      spreadMult: 0.85, headshotMult: 2.0, critChance: 0.1, refund: 40,
+      perk: '精准射术·散布-15%', color: '#a8c6e8'
+    },
+    3: {
+      tier: 3, name: '黄金射手', icon: '🌟', hp: 170, dmg: 64, arrows: 1,
+      spreadMult: 0.8, headshotMult: 2.3, critChance: 0.2, refund: 75,
+      perk: '暴击精通·爆头2.3x', color: '#ffcb2e'
+    },
+    4: {
+      tier: 4, name: '皇家神箭王', icon: '👑', hp: 230, dmg: 54, arrows: 2,
+      spreadMult: 0.78, headshotMult: 2.3, critChance: 0.2, refund: 120,
+      perk: '双发齐射·连射2箭', color: '#e879f9'
+    },
+    5: {
+      tier: 5, name: '破盾游侠', icon: '🗡️', hp: 300, dmg: 68, arrows: 2,
+      spreadMult: 0.72, headshotMult: 2.3, critChance: 0.22, pierceShield: true,
+      trailColor: 0x3ee88a, refund: 175,
+      perk: '双发+破盾穿甲', color: '#22c55e'
+    },
+    6: {
+      tier: 6, name: '烈焰神射', icon: '🔥', hp: 380, dmg: 82, arrows: 2,
+      spreadMult: 0.7, headshotMult: 2.3, critChance: 0.24, pierceShield: true, fireSplash: 24,
+      trailColor: 0xff7b29, refund: 240,
+      perk: '双发+破盾+附魔火箭溅射', color: '#f97316'
+    },
+    7: {
+      tier: 7, name: '疾风三连王', icon: '🌪️', hp: 470, dmg: 76, arrows: 3,
+      spreadMult: 0.65, headshotMult: 2.35, critChance: 0.26, pierceShield: true,
+      trailColor: 0x38e8ff, refund: 320,
+      perk: '三发连珠+破盾精准', color: '#06b6d4'
+    },
+    8: {
+      tier: 8, name: '寒霜魔导弓', icon: '❄️', hp: 570, dmg: 92, arrows: 3,
+      spreadMult: 0.62, headshotMult: 2.35, critChance: 0.28, pierceShield: true, frostChance: 0.35,
+      trailColor: 0x8ef5ff, refund: 420,
+      perk: '三发+35%冰霜冻结敌人', color: '#38bdf8'
+    },
+    9: {
+      tier: 9, name: '雷霆天罚者', icon: '⚡', hp: 700, dmg: 108, arrows: 3,
+      spreadMult: 0.58, headshotMult: 2.4, critChance: 0.3, pierceShield: true, lightningSplash: 30,
+      trailColor: 0xc084fc, refund: 550,
+      perk: '三发+破盾+命中落雷溅射', color: '#a855f7'
+    },
+    10: {
+      tier: 10, name: '终极圣光神王', icon: '☀️', hp: 900, dmg: 112, arrows: 4,
+      spreadMult: 0.52, headshotMult: 2.5, critChance: 0.35, pierceShield: true,
+      fireSplash: 34, lightningSplash: 38, trailColor: 0xffe85c, refund: 720,
+      perk: '四发神箭+破盾+烈焰天雷双附魔!', color: '#fde047'
+    }
   };
 
   /** Unified Mall Catalog (Easy to extend with new items or custom parent-child rewards!) */
@@ -85,8 +139,38 @@
       tier: 2,
       icon: '⚔️',
       name: '招募 Lv.2 银盔精锐',
-      desc: '直接获得 2 阶银盔射手，战力大幅提升！',
-      cost: 90
+      desc: '直接获得 2 阶银盔射手，精准度与攻击力大幅提升！',
+      cost: 80
+    },
+    {
+      id: 'recruit_lv3',
+      tab: 'supplies',
+      kind: 'recruit',
+      tier: 3,
+      icon: '🌟',
+      name: '招募 Lv.3 黄金射手',
+      desc: '直接获得 3 阶黄金射手（暴击精通·爆头2.3倍）！',
+      cost: 160
+    },
+    {
+      id: 'recruit_lv4',
+      tab: 'supplies',
+      kind: 'recruit',
+      tier: 4,
+      icon: '👑',
+      name: '招募 Lv.4 皇家神箭王',
+      desc: '直接获得 4 阶双发神箭王，快速向 5~10 级进化！',
+      cost: 300
+    },
+    {
+      id: 'recruit_lv5',
+      tab: 'supplies',
+      kind: 'recruit',
+      tier: 5,
+      icon: '🗡️',
+      name: '招募 Lv.5 破盾游侠',
+      desc: '直接获得 5 阶破盾游侠（双发+无视盾牌格挡），冲刺 10 级神王！',
+      cost: 520
     },
     {
       id: 'refresh_skills',
@@ -366,15 +450,41 @@
       return this.data.roster;
     }
 
+    countArchers() {
+      return this.data.roster.filter((s) => s && s >= 1).length;
+    }
+
     findEmptySlot() {
       return this.data.roster.findIndex((s) => !s);
     }
 
-    /** Recruit an archer of given tier (1 or 2) into the first empty castle slot */
+    getDismissRefund(tier) {
+      const info = ARCHER_TIERS[tier];
+      return info && info.refund ? info.refund : 20;
+    }
+
+    /** Dismiss/remove a recruited soldier from a slot & refund ⭐ points! */
+    dismissSlot(slotIdx) {
+      if (slotIdx < 0 || slotIdx >= 6) return { ok: false, reason: '无效阵位' };
+      const tier = this.data.roster[slotIdx];
+      if (!tier) return { ok: false, reason: '该阵位本来就是空的哦！' };
+      if (this.countArchers() <= 1) {
+        return { ok: false, reason: '至少需要保留 1 名士兵守护城堡哦！' };
+      }
+      const info = ARCHER_TIERS[tier] || ARCHER_TIERS[1];
+      const refund = this.getDismissRefund(tier);
+      this.data.roster[slotIdx] = null;
+      this.addPoints(refund, '🔄 遣散 Lv.' + tier + ' ' + info.name + ' 返还');
+      this.save();
+      return { ok: true, slot: slotIdx, tier, refund, name: info.name };
+    }
+
+    /** Recruit an archer of given tier into the first empty castle slot */
     recruitArcher(tier, cost) {
       const slot = this.findEmptySlot();
-      if (slot < 0) return { ok: false, reason: '城堡 6 个阵位已满，请先合成升级！' };
-      const price = cost !== undefined ? cost : tier === 2 ? 90 : 40;
+      if (slot < 0) return { ok: false, reason: '6 个阵位已满！可先合成或点「🗑️ 遣散」腾出空位！' };
+      const defaultCosts = { 1: 40, 2: 80, 3: 160, 4: 300, 5: 520 };
+      const price = cost !== undefined ? cost : defaultCosts[tier] || 40;
       if (!this.spendPoints(price, '🏹 招募 Lv.' + tier + ' 弓箭手')) {
         return { ok: false, reason: '积分不足，点击「🧮 答题赚积分」吧！' };
       }
@@ -392,8 +502,8 @@
       const b = this.data.roster[toIdx];
       if (!a) return { action: 'none' };
 
-      // Same tier and below Lv.4 -> MERGE UP!
-      if (b && a === b && a < 4) {
+      // Same tier and below MAX_ARCHER_TIER (Lv.10) -> MERGE UP!
+      if (b && a === b && a < MAX_ARCHER_TIER) {
         const newTier = a + 1;
         this.data.roster[fromIdx] = null;
         this.data.roster[toIdx] = newTier;
@@ -410,7 +520,7 @@
 
     /** Find and merge the lowest-tier mergeable pair automatically! */
     autoMergeOne() {
-      for (let tier = 1; tier <= 3; tier++) {
+      for (let tier = 1; tier < MAX_ARCHER_TIER; tier++) {
         const indices = [];
         for (let i = 0; i < 6; i++) {
           if (this.data.roster[i] === tier) indices.push(i);
@@ -423,7 +533,7 @@
     }
 
     hasMergeablePair() {
-      for (let tier = 1; tier <= 3; tier++) {
+      for (let tier = 1; tier < MAX_ARCHER_TIER; tier++) {
         let count = 0;
         for (let i = 0; i < 6; i++) {
           if (this.data.roster[i] === tier) count++;
@@ -481,6 +591,7 @@
     }
   }
 
+  global.QiuqiuMaxArcherTier = MAX_ARCHER_TIER;
   global.QiuqiuArchersTiers = ARCHER_TIERS;
   global.QiuqiuMallCatalog = MALL_CATALOG;
   global.QiuqiuStore = new StoreManager();

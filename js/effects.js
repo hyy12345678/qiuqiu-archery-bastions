@@ -553,20 +553,36 @@
       }
     }
 
-    /** Golden celebratory Merge / Upgrade sparkle burst on Blue Castle! */
+    /** Golden celebratory Merge / Upgrade sparkle burst on Blue Castle (scales up to Lv.10!) */
     spawnMergeEffect(pos, newTier) {
-      const color = newTier >= 4 ? 0xff70e0 : newTier === 3 ? 0xffcb2e : 0x70e8ff;
-      this._spawnShockwave(new THREE.Vector3(pos.x, pos.y + 0.2, pos.z), color, 3.6, 0.55);
-      for (let i = 0; i < 18; i++) {
-        const a = (i / 18) * Math.PI * 2;
-        const sp = 2.2 + Math.random() * 3.5;
+      const tierColors = {
+        2: 0x70e8ff,
+        3: 0xffcb2e,
+        4: 0xe879f9,
+        5: 0x22c55e,
+        6: 0xff7b29,
+        7: 0x38e8ff,
+        8: 0x60d5ff,
+        9: 0xc084fc,
+        10: 0xffe84d
+      };
+      const color = tierColors[newTier] || 0x70e8ff;
+      const maxRad = 3.2 + Math.min(newTier || 1, 10) * 0.22;
+      const count = 16 + Math.min(newTier || 1, 10) * 2;
+      this._spawnShockwave(new THREE.Vector3(pos.x, pos.y + 0.2, pos.z), color, maxRad, 0.6);
+      if (newTier >= 7) {
+        this._spawnShockwave(new THREE.Vector3(pos.x, pos.y + 0.45, pos.z), 0xffe84d, maxRad * 1.25, 0.72);
+      }
+      for (let i = 0; i < count; i++) {
+        const a = (i / count) * Math.PI * 2;
+        const sp = 2.2 + Math.random() * (3.2 + (newTier || 1) * 0.2);
         this._spawnParticle({
           geo: this.geoOcta,
           color: i % 2 === 0 ? 0xffe84d : color,
           pos: new THREE.Vector3(pos.x, pos.y + 0.8, pos.z),
-          vel: new THREE.Vector3(Math.cos(a) * sp, 3.5 + Math.random() * 4.5, Math.sin(a) * sp),
-          size: 0.24 + Math.random() * 0.14,
-          life: 0.65 + Math.random() * 0.25,
+          vel: new THREE.Vector3(Math.cos(a) * sp, 3.5 + Math.random() * 4.8, Math.sin(a) * sp),
+          size: 0.24 + Math.random() * 0.16,
+          life: 0.65 + Math.random() * 0.28,
           gravity: 5,
           spin: 10
         });

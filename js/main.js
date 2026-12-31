@@ -10,6 +10,7 @@
   window.addEventListener('DOMContentLoaded', function () {
     const Store = global.QiuqiuStore;
     const ArcherTiers = global.QiuqiuArchersTiers;
+    const MAX_ARCHER_TIER = global.QiuqiuMaxArcherTier || 10;
     const MallCatalog = global.QiuqiuMallCatalog;
     const Audio = global.QiuqiuAudio;
 
@@ -38,6 +39,7 @@
     const prepToast = document.getElementById('prep-toast');
     const btnPrepRecruit = document.getElementById('btn-prep-recruit');
     const btnPrepAutoMerge = document.getElementById('btn-prep-automerge');
+    const btnPrepDismiss = document.getElementById('btn-prep-dismiss');
     const btnPrepMath = document.getElementById('btn-prep-math');
     const btnPrepShop = document.getElementById('btn-prep-shop');
     const btnBeginBattle = document.getElementById('btn-begin-battle');
@@ -101,6 +103,7 @@
     let latestState = null;
     let game = null;
     let selectedSlotIdx = -1;
+    let dismissMode = false;
     let activeMallTab = 'upgrades';
     let mathInputBuffer = '';
     let mathLock = false;
@@ -174,17 +177,38 @@
     }
 
     // =========================================================================
-    // RENDER 6-SLOT PREP & MERGE GRID
+    // RENDER 6-SLOT PREP & MERGE GRID (Lv.1 ~ Lv.10 + Dismiss / Remove!)
     // =========================================================================
+    function handleDismissSlot(slotIdx) {
+      if (!game || !latestState || latestState.state !== 'PREP') return;
+      const res = game.dismissArcher(slotIdx);
+      selectedSlotIdx = -1;
+      dismissMode = false;
+      if (res.ok) {
+        showPrepToast('🗑️ 已遣散 Lv.' + res.tier + ' ' + res.name + '，返还 +' + res.refund + ' ⭐！');
+      } else {
+        showPrepToast('💡 ' + (res.reason || '无法移除'));
+      }
+      renderMergeGrid();
+    }
+
     function renderMergeGrid() {
       if (!latestState || !mergeGrid) return;
       const roster = latestState.roster || [];
+      const archerCount = roster.filter((t) => t && t >= 1).length;
+      if (latestState.state !== 'PREP') {
+        dismissMode = false;
+        selectedSlotIdx = -1;
+      }
+      if (archerCount <= 1) dismissMode = false;
+      if (selectedSlotIdx >= 0 && !roster[selectedSlotIdx]) selectedSlotIdx = -1;
+
       mergeGrid.innerHTML = '';
 
       // Count each tier so mergeable pairs light up with a helpful "可合" badge!
       const tierCounts = {};
       roster.forEach((t) => {
-        if (t && t < 4) tierCounts[t] = (tierCounts[t] || 0) + 1;
+        if (t && t < MAX_ARCHER_TIER) tierCounts[t] = (tierCounts[t] || 0) + 1;
       });
 
       for (let i = 0; i < 6; i++) {
@@ -195,15 +219,31 @@
 
         if (tier) {
           const info = ArcherTiers[tier] || ArcherTiers[1];
-          const canMerge = tier < 4 && tierCounts[tier] >= 2;
+          const canMerge = !dismissMode && tier < MAX_ARCHER_TIER && tierCounts[tier] >= 2;
+          const showRemove = archerCount > 1 && (dismissMode || selectedSlotIdx === i);
           cell.className =
             'merge-slot filled tier-' +
             tier +
             (canMerge ? ' can-merge' : '') +
+            (dismissMode ? ' dismiss-target' : '') +
             (selectedSlotIdx === i ? ' selected' : '');
-          cell.draggable = true;
+          cell.draggable = !dismissMode;
+          cell.title =
+            'Lv.' +
+            tier +
+            ' ' +
+            info.name +
+            ' | HP ' +
+            info.hp +
+            ' | ' +
+            info.arrows +
+            '箭×' +
+            info.dmg +
+            '伤 | ' +
+            (info.perk || '');
           cell.innerHTML =
             (canMerge ? '<span class="ms-merge-dot">可合</span>' : '') +
+            (showRemove ? '<span class="ms-remove-btn" title="移除该士兵并返还积分">✕</span>' : '') +
             '<span class="ms-icon">' +
             info.icon +
             '</span><span class="ms-lv">Lv.' +
@@ -211,21 +251,53 @@
             '</span><span class="ms-name">' +
             info.name +
             '</span>';
+
+          // Direct corner ✕ click removes this soldier safely!
+          const rmBadge = cell.querySelector('.ms-remove-btn');
+          if (rmBadge) {
+            rmBadge.addEventListener('click', function (ev) {
+              ev.stopPropagation();
+              handleDismissSlot(i);
+            });
+          }
         } else {
           cell.className = 'merge-slot' + (selectedSlotIdx === i ? ' selected' : '');
           cell.innerHTML = '<span class="ms-empty">＋ 空位</span>';
         }
 
-        // Click / Tap to select, merge, or swap!
+        // Click / Tap to select, merge, swap, or dismiss (when in dismissMode)!
         cell.addEventListener('click', function () {
           if (!game || latestState.state !== 'PREP') return;
+          if (dismissMode) {
+            if (!tier) {
+              dismissMode = false;
+              renderMergeGrid();
+              return;
+            }
+            handleDismissSlot(i);
+            return;
+          }
           if (selectedSlotIdx < 0) {
             if (!tier) {
-              showPrepToast('点击「招募新兵」可入驻空位！');
+              showPrepToast('点击「招募新兵」或「商城」可入驻空位！');
               return;
             }
             selectedSlotIdx = i;
             Audio.playUiClick();
+            const info = ArcherTiers[tier] || ArcherTiers[1];
+            showPrepToast(
+              info.icon +
+                ' Lv.' +
+                tier +
+                ' ' +
+                info.name +
+                ' · ' +
+                info.arrows +
+                '箭×' +
+                info.dmg +
+                '伤 · ' +
+                (info.perk || '')
+            );
             renderMergeGrid();
           } else if (selectedSlotIdx === i) {
             selectedSlotIdx = -1;
@@ -236,14 +308,21 @@
             const res = game.interactRosterSlots(from, i);
             if (res.action === 'merge') {
               const info = ArcherTiers[res.newTier];
-              showPrepToast('✨ 合成成功！获得 Lv.' + res.newTier + ' ' + info.name + '！');
+              showPrepToast(
+                '✨ 进化 Lv.' +
+                  res.newTier +
+                  ' ' +
+                  info.name +
+                  '！' +
+                  (info.perk ? '（' + info.perk + '）' : '')
+              );
             }
           }
         });
 
         // Desktop HTML5 Drag-and-Drop Merge!
         cell.addEventListener('dragstart', function (e) {
-          if (!tier) {
+          if (!tier || dismissMode) {
             e.preventDefault();
             return;
           }
@@ -266,7 +345,14 @@
             const res = game.interactRosterSlots(from, i);
             if (res.action === 'merge') {
               const info = ArcherTiers[res.newTier];
-              showPrepToast('✨ 合成成功！获得 Lv.' + res.newTier + ' ' + info.name + '！');
+              showPrepToast(
+                '✨ 进化 Lv.' +
+                  res.newTier +
+                  ' ' +
+                  info.name +
+                  '！' +
+                  (info.perk ? '（' + info.perk + '）' : '')
+              );
             }
           }
         });
@@ -277,6 +363,26 @@
       btnPrepAutoMerge.disabled = !latestState.hasMergeablePair;
       btnPrepAutoMerge.classList.toggle('glow', !!latestState.hasMergeablePair);
       btnPrepRecruit.disabled = !latestState.hasEmptySlot;
+
+      if (btnPrepDismiss) {
+        const canDismiss = archerCount > 1;
+        btnPrepDismiss.disabled = !canDismiss;
+        if (!canDismiss) {
+          btnPrepDismiss.textContent = '🗑️ 遣散';
+          btnPrepDismiss.classList.remove('active-dismiss');
+        } else if (selectedSlotIdx >= 0 && roster[selectedSlotIdx]) {
+          const selTier = roster[selectedSlotIdx];
+          const refund = Store.getDismissRefund(selTier);
+          btnPrepDismiss.textContent = '🗑️ 移除 Lv.' + selTier + ' (+' + refund + '⭐)';
+          btnPrepDismiss.classList.add('active-dismiss');
+        } else if (dismissMode) {
+          btnPrepDismiss.textContent = '✕ 取消遣散';
+          btnPrepDismiss.classList.add('active-dismiss');
+        } else {
+          btnPrepDismiss.textContent = '🗑️ 遣散';
+          btnPrepDismiss.classList.remove('active-dismiss');
+        }
+      }
     }
 
     // =========================================================================
@@ -514,14 +620,35 @@
     });
 
     btnPrepAutoMerge.addEventListener('click', function () {
+      dismissMode = false;
       const res = game.autoMerge();
       if (res.action === 'merge') {
         const info = ArcherTiers[res.newTier];
-        showPrepToast('✨ 合成成功！进化为 Lv.' + res.newTier + ' ' + info.name + '！');
+        showPrepToast('✨ 合成成功！进化为 Lv.' + res.newTier + ' ' + info.name + '（' + (info.perk || '') + '）！');
       } else {
         showPrepToast('暂无同级弓手，先招募或做题赚积分吧！');
       }
     });
+
+    if (btnPrepDismiss) {
+      btnPrepDismiss.addEventListener('click', function () {
+        if (!game || !latestState || latestState.state !== 'PREP') return;
+        Audio.unlock();
+        Audio.playUiClick();
+        const roster = latestState.roster || [];
+        if (selectedSlotIdx >= 0 && roster[selectedSlotIdx]) {
+          handleDismissSlot(selectedSlotIdx);
+          return;
+        }
+        dismissMode = !dismissMode;
+        if (dismissMode) {
+          showPrepToast('🗑️ 点击任意士兵卡片即可遣散并返还 ⭐ 积分！');
+        } else {
+          showPrepToast('已退出遣散模式');
+        }
+        renderMergeGrid();
+      });
+    }
 
     btnPrepMath.addEventListener('click', openMathModal);
     btnPrepShop.addEventListener('click', openShopModal);

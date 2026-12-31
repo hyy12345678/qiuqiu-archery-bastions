@@ -98,6 +98,18 @@
     shieldFace: new THREE.MeshStandardMaterial({ color: 0x3264c8, roughness: 0.35, metalness: 0.25 }),
     gold: new THREE.MeshStandardMaterial({ color: 0xffcc29, roughness: 0.26, metalness: 0.48 }),
     silver: new THREE.MeshStandardMaterial({ color: 0xeaf2fa, roughness: 0.24, metalness: 0.55 }),
+    // High-tier Archer Evolution Armor & Capes (Lv.5 ~ Lv.10!)
+    emeraldArmor: new THREE.MeshStandardMaterial({ color: 0x1fc76b, roughness: 0.28, metalness: 0.2 }),
+    emeraldCape: new THREE.MeshStandardMaterial({ color: 0x128f4b, roughness: 0.52, side: THREE.DoubleSide }),
+    flameArmor: new THREE.MeshStandardMaterial({ color: 0xff621f, emissive: 0x661a00, emissiveIntensity: 0.35, roughness: 0.28 }),
+    flameCape: new THREE.MeshStandardMaterial({ color: 0xe03a14, roughness: 0.5, side: THREE.DoubleSide }),
+    skyCyanArmor: new THREE.MeshStandardMaterial({ color: 0x14d4f0, roughness: 0.24, metalness: 0.28 }),
+    frostKnightArmor: new THREE.MeshStandardMaterial({ color: 0x52c4ff, emissive: 0x155e99, emissiveIntensity: 0.32, roughness: 0.2, metalness: 0.35 }),
+    thunderArmor: new THREE.MeshStandardMaterial({ color: 0x9347ff, emissive: 0x3b1380, emissiveIntensity: 0.45, roughness: 0.24, metalness: 0.32 }),
+    violetCape: new THREE.MeshStandardMaterial({ color: 0x6b21c8, roughness: 0.48, side: THREE.DoubleSide }),
+    celestialArmor: new THREE.MeshStandardMaterial({ color: 0xfff6d6, emissive: 0xffb82e, emissiveIntensity: 0.42, roughness: 0.16, metalness: 0.62 }),
+    celestialCape: new THREE.MeshStandardMaterial({ color: 0xffc82e, emissive: 0x995800, emissiveIntensity: 0.25, roughness: 0.35, side: THREE.DoubleSide }),
+    celestialGlow: new THREE.MeshStandardMaterial({ color: 0xfff08a, emissive: 0xffd12e, emissiveIntensity: 1.25, roughness: 0.12 }),
     thorGlow: new THREE.MeshStandardMaterial({
       color: 0x70f7ff,
       emissive: 0x1cdbff,
@@ -956,12 +968,20 @@
 
     let baseBody = team === 'blue' ? SharedMats.blueBody : SharedMats.redBody;
     if (isWizard) baseBody = SharedMats.wizardRobe;
-    else if (team === 'blue' && role === 'archer' && tier === 3) baseBody = SharedMats.gold;
+    else if (team === 'blue' && role === 'archer') {
+      if (tier === 3) baseBody = SharedMats.gold;
+      else if (tier === 5) baseBody = SharedMats.emeraldArmor;
+      else if (tier === 6) baseBody = SharedMats.flameArmor;
+      else if (tier === 7) baseBody = SharedMats.skyCyanArmor;
+      else if (tier === 8) baseBody = SharedMats.frostKnightArmor;
+      else if (tier === 9) baseBody = SharedMats.thunderArmor;
+      else if (tier >= 10) baseBody = SharedMats.celestialArmor;
+    }
     const armorMat = baseBody.clone();
     armorMat.userData.shared = false;
     const darkMat = team === 'blue' ? SharedMats.blueDark : SharedMats.redDark;
 
-    const tierScale = team === 'blue' && role === 'archer' ? 1 + (tier - 1) * 0.065 : 1.0;
+    const tierScale = team === 'blue' && role === 'archer' ? 1 + Math.min(tier - 1, 9) * 0.042 : 1.0;
     const scale = isBoss ? 1.74 : isThor ? 1.26 : isWizard ? 1.14 : isCaptain ? 1.12 : isShield ? 1.07 : tierScale;
 
     // Smooth capsule legs & cute rounded boots
@@ -1171,18 +1191,87 @@
         capeMesh = createFlowingCape(SharedMats.redCape);
         visual.add(capeMesh);
       } else if (team === 'blue' && role === 'archer' && tier >= 4) {
-        // Lv.4 皇家神箭王: Shiny Crown + Flowing Sculpted Royal Cape!
-        const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.31, 0.24, 14), SharedMats.gold);
+        // Lv.4 ~ Lv.10 High-Tier Evolved Archers: Progressive Crowns, Capes, Pauldrons, Orbiting Orbs & Aura Rings!
+        const crownMat = tier >= 10 ? SharedMats.celestialGlow : tier === 7 || tier === 8 ? SharedMats.silver : SharedMats.gold;
+        const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.31, 0.24, 14), crownMat);
         crown.position.y = 0.3;
         headGroup.add(crown);
-        for (let c = 0; c < 4; c++) {
-          const ang = (c / 4) * Math.PI * 2;
-          const sp = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.22, 6), SharedMats.gold);
-          sp.position.set(Math.cos(ang) * 0.26, 0.46, Math.sin(ang) * 0.26);
+        const spikes = tier >= 10 ? 6 : tier >= 7 ? 5 : 4;
+        for (let c = 0; c < spikes; c++) {
+          const ang = (c / spikes) * Math.PI * 2;
+          const sp = new THREE.Mesh(
+            new THREE.ConeGeometry(0.085, tier >= 10 ? 0.3 : 0.22, 6),
+            tier >= 10 && c % 2 === 0 ? SharedMats.thorGlow : crownMat
+          );
+          sp.position.set(Math.cos(ang) * 0.26, tier >= 10 ? 0.5 : 0.46, Math.sin(ang) * 0.26);
           headGroup.add(sp);
         }
-        capeMesh = createFlowingCape(SharedMats.blueCape);
+
+        // Shoulder Pauldrons for Lv.5+
+        if (tier >= 5) {
+          const pauldronMat = tier >= 10 ? SharedMats.celestialGlow : tier === 8 ? SharedMats.wizardFrost : SharedMats.gold;
+          [-0.36, 0.36].forEach((pz) => {
+            const pauldron = new THREE.Mesh(new THREE.SphereGeometry(0.165, 10, 8), pauldronMat);
+            pauldron.position.set(0, 1.24, pz);
+            visual.add(pauldron);
+          });
+        }
+
+        // Flowing Sculpted Cape tinted to tier theme!
+        const capeMat =
+          tier >= 10
+            ? SharedMats.celestialCape
+            : tier === 9
+            ? SharedMats.violetCape
+            : tier === 6
+            ? SharedMats.flameCape
+            : tier === 5
+            ? SharedMats.emeraldCape
+            : SharedMats.blueCape;
+        capeMesh = createFlowingCape(capeMat);
         visual.add(capeMesh);
+
+        // Orbiting Elemental Star Orbs for Lv.7 ~ Lv.10!
+        if (tier >= 7) {
+          const orbPivot = new THREE.Group();
+          orbPivot.position.set(0, 1.48, 0);
+          const orbMat1 =
+            tier >= 10
+              ? SharedMats.celestialGlow
+              : tier === 9
+              ? SharedMats.fireworkPurple
+              : tier === 8
+              ? SharedMats.wizardFrost
+              : SharedMats.thorGlow;
+          const orb1 = new THREE.Mesh(new THREE.OctahedronGeometry(tier >= 10 ? 0.14 : 0.11, 0), orbMat1);
+          orb1.position.x = 0.62;
+          orbPivot.add(orb1);
+          if (tier >= 8) {
+            const orb2 = new THREE.Mesh(
+              new THREE.OctahedronGeometry(tier >= 10 ? 0.13 : 0.1, 0),
+              tier >= 10 ? SharedMats.thorGlow : orbMat1
+            );
+            orb2.position.x = -0.62;
+            orbPivot.add(orb2);
+          }
+          visual.add(orbPivot);
+          aimPivot.userData.heroOrb = orbPivot;
+        }
+
+        // Radiant Base Aura Ring for Lv.6, Lv.9, Lv.10!
+        if (tier === 6 || tier >= 9) {
+          const ringColor = tier >= 10 ? 0xffe44d : tier === 9 ? 0xc084fc : 0xff7b29;
+          const tierAuraMat = new THREE.MeshBasicMaterial({
+            color: ringColor,
+            transparent: true,
+            opacity: tier >= 10 ? 0.85 : 0.62,
+            side: THREE.DoubleSide
+          });
+          const tierAura = new THREE.Mesh(new THREE.RingGeometry(0.46, 0.68, 20), tierAuraMat);
+          tierAura.rotation.x = -Math.PI / 2;
+          tierAura.position.y = 0.055;
+          root.add(tierAura);
+        }
       } else {
         // Iconic Flared Medieval Kettle Helmet (like gp_0.jpg & ss_2.jpg!)
         const helmMat =
@@ -1240,7 +1329,13 @@
 
       // Stylized chunky bow with golden grip wrap!
       const bowMat =
-        team === 'blue' && role === 'archer' && tier >= 4
+        team === 'blue' && role === 'archer' && tier >= 10
+          ? SharedMats.celestialGlow
+          : team === 'blue' && role === 'archer' && tier === 9
+          ? SharedMats.fireworkPurple
+          : team === 'blue' && role === 'archer' && tier === 6
+          ? SharedMats.flameArmor
+          : team === 'blue' && role === 'archer' && tier >= 4
           ? SharedMats.wizardFrost
           : team === 'blue' && role === 'archer' && tier === 3
           ? SharedMats.gold

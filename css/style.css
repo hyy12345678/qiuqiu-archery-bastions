@@ -439,6 +439,63 @@ body {
   border-color: #ffe469;
   box-shadow: 0 0 14px rgba(217, 70, 239, 0.55), 0 4px 0 #4d0d75;
 }
+.merge-slot.tier-5 {
+  background: linear-gradient(180deg, #22c55e 0%, #15803d 100%);
+  border-color: #bbf7d0;
+  box-shadow: 0 0 14px rgba(34, 197, 94, 0.5), 0 4px 0 #0d4f25;
+}
+.merge-slot.tier-6 {
+  background: linear-gradient(180deg, #fb923c 0%, #c2410c 100%);
+  border-color: #fed7aa;
+  box-shadow: 0 0 14px rgba(249, 115, 22, 0.6), 0 4px 0 #7c2d12;
+}
+.merge-slot.tier-7 {
+  background: linear-gradient(180deg, #22d3ee 0%, #0e7490 100%);
+  border-color: #cffafe;
+  box-shadow: 0 0 15px rgba(34, 211, 238, 0.6), 0 4px 0 #164e63;
+}
+.merge-slot.tier-8 {
+  background: linear-gradient(180deg, #60a5fa 0%, #1d4ed8 100%);
+  border-color: #e0f2fe;
+  box-shadow: 0 0 16px rgba(96, 165, 250, 0.68), 0 4px 0 #1e3a8a;
+}
+.merge-slot.tier-9 {
+  background: linear-gradient(180deg, #a855f7 0%, #581c87 100%);
+  border-color: #f3e8ff;
+  box-shadow: 0 0 18px rgba(168, 85, 247, 0.72), 0 4px 0 #3b0764;
+}
+.merge-slot.tier-10 {
+  background: linear-gradient(135deg, #fff4a3 0%, #f59e0b 45%, #ef4444 100%);
+  border-color: #ffffff;
+  box-shadow: 0 0 22px rgba(255, 224, 71, 0.92), 0 4px 0 #92400e;
+}
+.merge-slot.dismiss-target {
+  border-color: #ff6b81 !important;
+  box-shadow: 0 0 14px rgba(255, 71, 87, 0.75) !important;
+}
+.ms-remove-btn {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  border: 2px solid #ffffff;
+  background: linear-gradient(180deg, #ff5e74 0%, #d91c38 100%);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 900;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 4;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+}
+.ms-remove-btn:active {
+  transform: scale(0.9);
+}
 .merge-slot.selected {
   transform: translateY(-4px) scale(1.05);
   border-color: #ffe44d;
@@ -502,6 +559,15 @@ body {
 .prep-merge {
   background: linear-gradient(180deg, #ffbd2e 0%, #d47b00 100%);
   color: #452100;
+}
+.prep-dismiss {
+  background: linear-gradient(180deg, #ff6b7a 0%, #c8233c 100%);
+  border-color: #ffc2ca;
+}
+.prep-dismiss.active-dismiss {
+  background: linear-gradient(180deg, #ff3352 0%, #a80f28 100%);
+  border-color: #ffe44d;
+  box-shadow: 0 0 14px rgba(255, 64, 96, 0.78);
 }
 .prep-merge.glow {
   animation: pulseGold 1.3s infinite ease-in-out;
@@ -1783,13 +1849,18 @@ body.is-aiming #cam-control-bar {
   }
   .prep-actions {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
     gap: 6px;
   }
   .prep-btn {
-    padding: 8px 6px;
-    font-size: 12.5px;
+    padding: 8px 4px;
+    font-size: 12px;
     border-radius: 12px;
+    grid-column: span 2;
+  }
+  .prep-math,
+  .prep-shop {
+    grid-column: span 3;
   }
   .prep-battle {
     grid-column: 1 / -1;

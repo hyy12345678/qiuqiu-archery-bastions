@@ -519,6 +519,32 @@
       return res;
     }
 
+    /** Dismiss/remove a recruited archer from a Blue Castle slot during PREP & refund ⭐ Points */
+    dismissArcher(slotIdx) {
+      Audio.unlock();
+      if (this.state !== 'PREP') return { ok: false, reason: '只能在战前布阵阶段遣散士兵哦！' };
+      const res = Store.dismissSlot(slotIdx);
+      if (!res.ok) {
+        Audio.playMathWrong();
+        return res;
+      }
+      Audio.playCoin();
+      if (this.currentLevelData) {
+        const slots = this._getBlueSlotPositions(this.currentLevelData.blueIsland.y);
+        const slotPos = slots[slotIdx];
+        if (slotPos) {
+          this.effects.spawnCartoonDefeat(new THREE.Vector3(slotPos.x, slotPos.y + 0.8, slotPos.z), false);
+          this.effects.spawnPopup(
+            new THREE.Vector3(slotPos.x, slotPos.y + 2.2, slotPos.z),
+            '🔄 遣散返还 +' + res.refund + ' ⭐',
+            'popup-coin'
+          );
+        }
+      }
+      this._rebuildBlueUnits(-1, 0);
+      return res;
+    }
+
     /** Unified Mall purchase handler */
     buyMallItem(itemId) {
       Audio.unlock();
@@ -1264,7 +1290,7 @@
         return;
       }
 
-      // Normal or Fire arrow volley (Lv.4 Royal Archers shoot 2 arrows each!)
+      // Normal or Fire arrow volley (Lv.4~6 shoot 2 arrows, Lv.7~9 shoot 3 arrows, Lv.10 shoots 4 arrows!)
       let shooters = this._getAliveBlueArchers();
       if (shooters.length === 0) {
         const fallback = this.blueUnits.find((u) => u.alive);
@@ -1286,10 +1312,11 @@
       shooters.forEach((u) => {
         const tierInfo = ArcherTiers[u.tier || 1] || ArcherTiers[1];
         const arrowsToFire = u.role === 'archer' ? tierInfo.arrows : 1;
+        const spreadMult = tierInfo.spreadMult || 1.0;
         for (let k = 0; k < arrowsToFire; k++) {
-          const delay = shotOrder * 0.045 + k * 0.06 + Math.random() * 0.02;
-          const angleJitter = shotOrder === 0 && k === 0 ? 0 : (Math.random() - 0.5) * 0.07;
-          const speedJitter = shotOrder === 0 && k === 0 ? 1 : 0.965 + Math.random() * 0.07;
+          const delay = shotOrder * 0.038 + k * 0.045 + Math.random() * 0.015;
+          const angleJitter = shotOrder === 0 && k === 0 ? 0 : (Math.random() - 0.5) * 0.07 * spreadMult;
+          const speedJitter = shotOrder === 0 && k === 0 ? 1 : 1 + (Math.random() - 0.5) * 0.07 * spreadMult;
           const ang = this.aimAngle + angleJitter;
           const spd = speed * speedJitter;
 
@@ -1301,7 +1328,7 @@
             tier: u.tier || 1,
             vx: Math.cos(ang) * spd,
             vy: Math.sin(ang) * spd,
-            vz: (Math.random() - 0.5) * 0.32
+            vz: (Math.random() - 0.5) * 0.3
           });
           shotOrder++;
         }
@@ -1486,9 +1513,15 @@
         } else if (p.type === 'firework' && p.sparkTimer > 0.02) {
           p.sparkTimer = 0;
           this.effects.spawnTrailSpark(p.pos, Math.random() > 0.5 ? 0xffe43b : 0xff62d4, 0.24);
-        } else if (starSkin && p.team === 'blue' && p.type === 'normal' && p.sparkTimer > 0.045) {
-          p.sparkTimer = 0;
-          this.effects.spawnTrailSpark(p.pos, 0xffe45c, 0.16);
+        } else if (p.team === 'blue' && p.type === 'normal' && p.sparkTimer > 0.04) {
+          const tInfo = ArcherTiers[p.tier || 1];
+          if (tInfo && tInfo.trailColor) {
+            p.sparkTimer = 0;
+            this.effects.spawnTrailSpark(p.pos, tInfo.trailColor, p.tier >= 10 ? 0.22 : 0.17);
+          } else if (starSkin) {
+            p.sparkTimer = 0;
+            this.effects.spawnTrailSpark(p.pos, 0xffe45c, 0.16);
+          }
         }
 
         let hit = false;
@@ -1568,6 +1601,7 @@
         const minY = uy + 0.12;
         const maxY = uy + 1.24 * sc;
         if (dx <= (p.type === 'normal' || p.type === 'fire' ? 0.5 : 0.72) * sc && p.pos.y >= minY && p.pos.y <= maxY) {
+          const shooterTier = p.team === 'blue' ? ArcherTiers[p.tier || 1] || ArcherTiers[1] : null;
           if (
             u.role === 'shield' &&
             p.type === 'normal' &&
@@ -1575,12 +1609,16 @@
             p.vel.y > -6.5 &&
             p.pos.x < ux + 0.12
           ) {
-            Audio.playShieldClang();
-            this.effects.spawnShieldSparks(p.pos);
-            this.effects.spawnPopup(new THREE.Vector3(ux - 0.3, uy + 2.0, u.root.position.z), '🛡️ 格挡!', 'popup-shield');
-            const idx = this.projectiles.indexOf(p);
-            if (idx >= 0) this._removeProjectile(idx);
-            return true;
+            if (shooterTier && shooterTier.pierceShield) {
+              this.effects.spawnPopup(new THREE.Vector3(ux - 0.3, uy + 2.3, u.root.position.z), '🗡️ 破盾!', 'popup-combo');
+            } else {
+              Audio.playShieldClang();
+              this.effects.spawnShieldSparks(p.pos);
+              this.effects.spawnPopup(new THREE.Vector3(ux - 0.3, uy + 2.0, u.root.position.z), '🛡️ 格挡!', 'popup-shield');
+              const idx = this.projectiles.indexOf(p);
+              if (idx >= 0) this._removeProjectile(idx);
+              return true;
+            }
           }
           this._handleUnitHit(p, u, false, false);
           return true;
@@ -1676,25 +1714,75 @@
         return;
       }
 
+      const tierInfo = p.team === 'blue' ? ArcherTiers[p.tier || 1] || ArcherTiers[1] : null;
       const baseDmg = this._getBaseArrowDamage(p.team, p.type, p.tier);
-      const finalDmg = isBalloonPop ? baseDmg * 2.5 : isHeadshot ? baseDmg * 2 : baseDmg;
+      const hsMult = tierInfo && tierInfo.headshotMult ? tierInfo.headshotMult : 2.0;
+      const isLuckyCrit = !isHeadshot && !isBalloonPop && tierInfo && tierInfo.critChance > 0 && Math.random() < tierInfo.critChance;
+      const finalDmg = isBalloonPop ? baseDmg * 2.5 : isHeadshot ? baseDmg * hsMult : isLuckyCrit ? baseDmg * 1.5 : baseDmg;
 
       if (isBalloonPop) {
         Audio.playBalloonPop();
         this.effects.spawnBalloonPop(p.pos);
         this._damageUnit(unit, Math.round(finalDmg), true, 1, '🎈 爆破! -' + Math.round(finalDmg));
+      } else if (isLuckyCrit) {
+        Audio.playHitEnemy(true);
+        this._damageUnit(unit, Math.round(finalDmg), true, p.vel.x >= 0 ? 1 : -1, '💥 暴击! -' + Math.round(finalDmg));
       } else {
         Audio.playHitEnemy(isHeadshot);
         this._damageUnit(unit, Math.round(finalDmg), isHeadshot, p.vel.x >= 0 ? 1 : -1);
       }
 
+      // High-tier Archer Passive Enchantments (Lv.6 Fire, Lv.8 Frost, Lv.9 Thunder, Lv.10 Dual Fire+Thunder!)
+      if (p.team === 'blue' && p.type === 'normal' && tierInfo) {
+        if (tierInfo.frostChance && unit.alive && Math.random() < tierInfo.frostChance) {
+          unit.frozenTurns = Math.max(unit.frozenTurns || 0, 1);
+          if (unit.iceCube) unit.iceCube.visible = true;
+          this.effects.spawnFrostExplosion(p.pos.clone());
+          this.effects.spawnPopup(
+            new THREE.Vector3(unit.root.position.x, unit.root.position.y + 2.5 * unit.scale, unit.root.position.z),
+            '❄️ 冰霜冻结!',
+            'popup-frost'
+          );
+        }
+        if (tierInfo.fireSplash) {
+          this._triggerTierMiniSplash(p.pos.clone(), 'fire', tierInfo.fireSplash, unit);
+        }
+        if (tierInfo.lightningSplash) {
+          this._triggerTierMiniSplash(p.pos.clone(), 'lightning', tierInfo.lightningSplash, unit);
+        }
+      }
+
       if (p.type === 'fire') {
         this._triggerFireExplosion(p.pos.clone(), p.team);
       } else {
-        this.shakeIntensity = Math.max(this.shakeIntensity, isHeadshot ? 0.52 : 0.24);
+        this.shakeIntensity = Math.max(this.shakeIntensity, isHeadshot || isLuckyCrit ? 0.52 : 0.24);
       }
 
       if (idx >= 0) this._removeProjectile(idx);
+    }
+
+    /** Mini elemental splash triggered by Lv.6 (Flame), Lv.9 (Thunder), and Lv.10 (Celestial) archers! */
+    _triggerTierMiniSplash(pos, kind, bonusDmg, excludeUnit) {
+      const dmgMult = 1 + (Store.data.upgrades.damage || 0) * 0.14;
+      const dmg = Math.round(bonusDmg * dmgMult);
+      const radius = kind === 'lightning' ? 2.8 : 2.3;
+
+      if (kind === 'lightning') {
+        this.effects._spawnShockwave(pos, 0xc084fc, 2.8, 0.36);
+        this.effects.spawnHitChips(pos, 0xffe44d, 6);
+        this.effects.spawnPopup(new THREE.Vector3(pos.x, pos.y + 1.4, pos.z), '⚡ 落雷!', 'popup-thor');
+      } else {
+        this.effects._spawnShockwave(pos, 0xff7b29, 2.3, 0.34);
+        this.effects.spawnHitChips(pos, 0xff9b38, 6);
+      }
+
+      this.redUnits.forEach((u) => {
+        if (!u.alive || u === excludeUnit) return;
+        const dist = Math.hypot(u.root.position.x - pos.x, u.root.position.y + 0.9 - pos.y);
+        if (dist <= radius) {
+          this._damageUnit(u, dmg, false, u.root.position.x >= pos.x ? 1 : -1);
+        }
+      });
     }
 
     _handleBlockHit(p, block) {
@@ -2618,6 +2706,7 @@
         mathCorrect: Store.data.mathCorrect || 0,
         mathBestStreak: Store.data.mathBestStreak || 0,
         roster: Store.getRoster().slice(),
+        archerCount: Store.countArchers(),
         hasMergeablePair: Store.hasMergeablePair(),
         hasEmptySlot: Store.findEmptySlot() >= 0,
         wind: this.windAccel,

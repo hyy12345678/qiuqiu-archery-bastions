@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>球球的弓箭堡垒：城堡战争 | qiuqiu Archery Bastions: Castle War</title>
-  <link rel="stylesheet" href="css/style.css?v=20261231" />
+  <link rel="stylesheet" href="css/style.css?v=20261231b" />
 </head>
 <body>
   <!-- 3D WebGL Canvas -->
@@ -106,7 +106,7 @@
   <!-- Pre-Battle Prep & Merge Panel (Visible in PREP state!) -->
   <section id="prep-panel" class="hidden">
     <div class="prep-header">
-      <span class="prep-title">🏰 战前布阵与合成（点击或拖拽两个同级弓手即可进化！）</span>
+      <span class="prep-title">🏰 战前布阵与合成（最高可升至 Lv.10 圣光神王！选中可查看能力或移除）</span>
       <span id="prep-toast" class="prep-toast"></span>
     </div>
 
@@ -115,6 +115,7 @@
     <div class="prep-actions">
       <button id="btn-prep-recruit" class="prep-btn prep-recruit">➕ 招募新兵 <span class="price-chip">40⭐</span></button>
       <button id="btn-prep-automerge" class="prep-btn prep-merge">✨ 一键合成</button>
+      <button id="btn-prep-dismiss" class="prep-btn prep-dismiss" title="移除不需要的士兵腾出空位，并返还积分">🗑️ 遣散</button>
       <button id="btn-prep-math" class="prep-btn prep-math">🧮 答题赚积分</button>
       <button id="btn-prep-shop" class="prep-btn prep-shop">🏪 商城</button>
       <button id="btn-begin-battle" class="prep-btn prep-battle">⚔️ 开始战斗！</button>
@@ -184,7 +185,7 @@
       <p class="title-desc">
         欢迎来到球球的城堡战场！四大主题世界、10 大关卡等你征服！<br />
         <strong>🧮 数学赚积分</strong>：挑战 200 以内加减法与 9×9 乘法口诀，赢取 ⭐ 积分！<br />
-        <strong>✨ 招募与合成</strong>：在商城与战前阵地招募弓手，二合一进化成<strong>👑 Lv.4 皇家神箭王</strong>！
+        <strong>✨ 招募与合成</strong>：在商城与战前阵地招募弓手，二合一进化直达<strong>☀️ Lv.10 终极圣光神王</strong>！
       </p>
       <div class="btn-row">
         <button id="btn-start-game" class="btn-big btn-primary">🚀 进入城堡布阵！</button>
@@ -295,12 +296,12 @@
   <!-- Scripts (versioned query params prevent stale mobile browser cache!) -->
   <script src="vendor/three.min.js"></script>
   <script src="js/audio.js?v=20261230"></script>
-  <script src="js/store.js?v=20261230"></script>
+  <script src="js/store.js?v=20261231b"></script>
   <script src="js/textures.js?v=20261230"></script>
   <script src="js/levels.js?v=20261230b"></script>
-  <script src="js/models.js?v=20261230b"></script>
-  <script src="js/effects.js?v=20261231"></script>
-  <script src="js/game.js?v=20261231"></script>
-  <script src="js/main.js?v=20261231"></script>
+  <script src="js/models.js?v=20261231b"></script>
+  <script src="js/effects.js?v=20261231b"></script>
+  <script src="js/game.js?v=20261231b"></script>
+  <script src="js/main.js?v=20261231b"></script>
 </body>
 </html>
