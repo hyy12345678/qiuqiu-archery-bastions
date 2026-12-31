@@ -33,14 +33,62 @@
       this.geoCoin.userData.shared = true;
 
       this._initTrajectoryDots(28);
+      this._initImpactMarker();
       this._projVec = new THREE.Vector3();
+    }
+
+    _initImpactMarker() {
+      this.impactGroup = new THREE.Group();
+      this.impactGroup.visible = false;
+
+      // Dark outer contrast ring so reticle pops brightly on sunny sky, snow & desert!
+      const haloGeo = new THREE.RingGeometry(0.46, 0.84, 24);
+      const haloMat = new THREE.MeshBasicMaterial({
+        color: 0x0f1f3d,
+        transparent: true,
+        opacity: 0.58,
+        side: THREE.DoubleSide,
+        depthTest: false,
+        depthWrite: false
+      });
+      this.impactHalo = new THREE.Mesh(haloGeo, haloMat);
+      this.impactHalo.renderOrder = 19;
+
+      // Main glowing target ring
+      const ringGeo = new THREE.RingGeometry(0.52, 0.76, 24);
+      this.impactRingMat = new THREE.MeshBasicMaterial({
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0.96,
+        side: THREE.DoubleSide,
+        depthTest: false,
+        depthWrite: false
+      });
+      this.impactRing = new THREE.Mesh(ringGeo, this.impactRingMat);
+      this.impactRing.renderOrder = 20;
+
+      // Inner bullseye dot
+      const coreGeo = new THREE.CircleGeometry(0.24, 16);
+      this.impactCoreMat = new THREE.MeshBasicMaterial({
+        color: 0xffe033,
+        transparent: true,
+        opacity: 0.95,
+        side: THREE.DoubleSide,
+        depthTest: false,
+        depthWrite: false
+      });
+      this.impactCore = new THREE.Mesh(coreGeo, this.impactCoreMat);
+      this.impactCore.renderOrder = 21;
+
+      this.impactGroup.add(this.impactHalo, this.impactRing, this.impactCore);
+      this.trajectoryGroup.add(this.impactGroup);
     }
 
     _initTrajectoryDots(count) {
       this.trajectoryOutlines = [];
       for (let i = 0; i < count; i++) {
         const t = i / count;
-        const radius = 0.32 * (1 - t * 0.36);
+        const radius = 0.30 * (1 - t * 0.34);
 
         // Soft dark contrast halo behind each dot so white dots pop vividly on Snow & Desert skies!
         const haloMat = new THREE.MeshBasicMaterial({
@@ -58,7 +106,7 @@
         const mat = new THREE.MeshBasicMaterial({
           color: 0xffffff,
           transparent: true,
-          opacity: 0.98 * (1 - t * 0.38)
+          opacity: 0.98 * (1 - t * 0.34)
         });
         const dot = new THREE.Mesh(this.geoSphere, mat);
         dot.scale.setScalar(radius);
@@ -69,38 +117,74 @@
       }
     }
 
-    /** Render first ~80% of parabolic trajectory as high-contrast animated dots (wind-accurate!) */
-    updateTrajectory(origin, vx, vy, gravity, colorHex, windAccel, time) {
+    /** Render full parabolic trajectory up to predicted 3D impact point + glowing target ring! */
+    updateTrajectory(origin, vx, vy, gravity, colorHex, windAccel, time, hitInfo) {
       const wind = windAccel || 0;
       const now = time || 0;
       const disc = Math.max(0, vy * vy + 2 * gravity * Math.max(2, origin.y - 1.5));
       const fullFlightTime = Math.max(0.95, (vy + Math.sqrt(disc)) / gravity);
-      const previewTime = fullFlightTime * 0.8;
+      const previewTime = hitInfo && hitInfo.time > 0.08 ? hitInfo.time : fullFlightTime * 0.92;
+
+      const isLocked = hitInfo && (hitInfo.kind === 'enemy' || hitInfo.kind === 'headshot' || hitInfo.kind === 'tnt');
+      const activeDotColor =
+        hitInfo && hitInfo.kind === 'headshot'
+          ? 0xffe033
+          : isLocked
+          ? 0xff5a6e
+          : colorHex || 0xffffff;
 
       const count = this.trajectoryDots.length;
       for (let i = 0; i < count; i++) {
         const dot = this.trajectoryDots[i];
         const halo = this.trajectoryOutlines[i];
-        const t = ((i + 0.55) / count) * previewTime;
+        const t = ((i + 0.45) / count) * previewTime;
         const px = origin.x + vx * t + 0.5 * wind * t * t;
         const py = origin.y + vy * t - 0.5 * gravity * t * t;
-        if (py < 0.2) {
+        if (py < 0.12) {
           dot.visible = false;
           if (halo) halo.visible = false;
           continue;
         }
-        const wave = 1 + 0.16 * Math.sin(now * 9 - i * 0.55);
+        const wave = 1 + 0.14 * Math.sin(now * 9 - i * 0.55);
         const r = dot.userData.baseRadius * wave;
         dot.visible = true;
-        dot.position.set(px, py, origin.z + 0.25);
+        dot.position.set(px, py, origin.z + 0.22);
         dot.scale.setScalar(r);
-        dot.material.color.setHex(colorHex || 0xffffff);
+        dot.material.color.setHex(activeDotColor);
 
         if (halo) {
           halo.visible = true;
-          halo.position.set(px, py, origin.z + 0.18);
+          halo.position.set(px, py, origin.z + 0.15);
           halo.scale.setScalar(r * 1.38);
         }
+      }
+
+      // Position & animate 3D Impact Target Ring right at the exact predicted landing point!
+      if (this.impactGroup && hitInfo && hitInfo.hit) {
+        this.impactGroup.visible = true;
+        this.impactGroup.position.set(hitInfo.x, hitInfo.y, (hitInfo.z || 0) + 0.25);
+        if (this.camera) {
+          this.impactGroup.lookAt(this.camera.position);
+        }
+
+        if (hitInfo.kind === 'headshot') {
+          const pulse = 1.15 + 0.22 * Math.sin(now * 14);
+          this.impactGroup.scale.setScalar(pulse);
+          this.impactRingMat.color.setHex(0xffe033);
+          this.impactCoreMat.color.setHex(0xff334e);
+        } else if (hitInfo.kind === 'enemy' || hitInfo.kind === 'tnt') {
+          const pulse = 1.05 + 0.18 * Math.sin(now * 12);
+          this.impactGroup.scale.setScalar(pulse);
+          this.impactRingMat.color.setHex(0xff4757);
+          this.impactCoreMat.color.setHex(0xffe033);
+        } else {
+          const pulse = 0.82 + 0.08 * Math.sin(now * 6);
+          this.impactGroup.scale.setScalar(pulse);
+          this.impactRingMat.color.setHex(0xffffff);
+          this.impactCoreMat.color.setHex(0x7be0ff);
+        }
+      } else if (this.impactGroup) {
+        this.impactGroup.visible = false;
       }
     }
 
@@ -110,6 +194,9 @@
         if (this.trajectoryOutlines && this.trajectoryOutlines[i]) {
           this.trajectoryOutlines[i].visible = false;
         }
+      }
+      if (this.impactGroup) {
+        this.impactGroup.visible = false;
       }
     }
 

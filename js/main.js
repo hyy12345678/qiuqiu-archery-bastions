@@ -78,6 +78,16 @@
     const btnScout = document.getElementById('btn-scout');
     const btnCam = document.getElementById('btn-cam');
 
+    // Unlocked Free-Camera Bar DOM (declared before QiuqiuGame constructor!)
+    const camControlBar = document.getElementById('cam-control-bar');
+    const camOrbitSlider = document.getElementById('cam-orbit-slider');
+    const camOrbitVal = document.getElementById('cam-orbit-val');
+    const camPresetBtns = document.querySelectorAll('.cam-preset-btn');
+    const btnCamZoomIn = document.getElementById('btn-cam-zoom-in');
+    const btnCamZoomOut = document.getElementById('btn-cam-zoom-out');
+    const btnCamReset = document.getElementById('btn-cam-reset');
+    const btnCamClose = document.getElementById('btn-cam-close');
+
     // Math Quiz DOM
     const mathPointsEl = document.getElementById('math-points');
     const mathCorrectEl = document.getElementById('math-correct');
@@ -357,8 +367,10 @@
           btnScout.style.display = st.cameraMode === 'original' ? 'inline-flex' : 'none';
         }
         if (btnCam) {
-          btnCam.classList.toggle('active-toggle', st.cameraMode === 'wide');
+          const isCustomCam = Math.abs(st.camOrbit || 0) > 0.05 || Math.abs((st.camZoom || 1) - 1) > 0.05;
+          btnCam.classList.toggle('active-toggle', isCustomCam || (camControlBar && !camControlBar.classList.contains('hidden')));
         }
+        syncCameraBarUI(st);
 
         renderMergeGrid();
         renderMallItems();
@@ -367,9 +379,11 @@
 
       onDragUpdate: function (d) {
         if (!d.active) {
+          document.body.classList.remove('is-aiming');
           dragOverlay.style.display = 'none';
           return;
         }
+        document.body.classList.add('is-aiming');
         // Auto-collapse skill bar & hide first-shot hint as soon as player drags!
         hasDraggedOnce = true;
         if (aimGuideHint) aimGuideHint.classList.add('hidden');
@@ -387,13 +401,23 @@
         dragLine.setAttribute('x2', d.curX);
         dragLine.setAttribute('y2', d.curY);
 
-        const clampedPillX = Math.max(96, Math.min(window.innerWidth - 96, d.startX));
-        dragPill.style.left = clampedPillX + 'px';
-        dragPill.style.top = Math.max(108, d.startY - 46) + 'px';
+        // Keep #drag-pill cleanly anchored at the bottom center (via CSS) so it NEVER blocks the trajectory arc!
+        dragPill.classList.remove('pill-cancel', 'pill-lock-head', 'pill-lock-hit');
         if (d.valid) {
           const iconMap = { thor: '⚡', frost: '❄️', firework: '🎆', fire: '🔥', normal: '🏹' };
-          dragPill.textContent = (iconMap[d.skill] || '🏹') + ' 仰角 ' + d.angleDeg + '° · 力度 ' + d.powerPct + '%';
-          dragPill.classList.remove('pill-cancel');
+          const stats = '仰角 ' + d.angleDeg + '° · 力度 ' + d.powerPct + '%';
+          if (d.hitKind === 'headshot') {
+            dragPill.textContent = '🎯 爆头锁定！' + stats;
+            dragPill.classList.add('pill-lock-head');
+          } else if (d.hitKind === 'tnt') {
+            dragPill.textContent = '💥 锁定炸药桶！' + stats;
+            dragPill.classList.add('pill-lock-head');
+          } else if (d.hitKind === 'enemy') {
+            dragPill.textContent = '🎯 锁定敌人！' + stats;
+            dragPill.classList.add('pill-lock-hit');
+          } else {
+            dragPill.textContent = (iconMap[d.skill] || '🏹') + ' ' + stats;
+          }
         } else {
           dragPill.textContent = '向后下方拖拽拉弓（松手取消）';
           dragPill.classList.add('pill-cancel');
@@ -517,8 +541,79 @@
       game.restartLevel();
     });
 
+    function syncCameraBarUI(st) {
+      if (!st || !camOrbitSlider) return;
+      const orbit = typeof st.camOrbit === 'number' ? st.camOrbit : 0;
+      const sliderVal = Math.round(orbit * 100);
+      if (document.activeElement !== camOrbitSlider) {
+        camOrbitSlider.value = String(sliderVal);
+      }
+      if (camOrbitVal) {
+        camOrbitVal.textContent = Math.round(orbit * 90) + '°';
+      }
+      camPresetBtns.forEach(function (b) {
+        const target = parseFloat(b.dataset.orbit);
+        b.classList.toggle('active', Math.abs(orbit - target) <= 0.16);
+      });
+    }
+
     if (btnScout) btnScout.addEventListener('click', () => game.toggleScoutEnemy());
-    if (btnCam) btnCam.addEventListener('click', () => game.toggleCameraMode());
+    if (btnCam) {
+      btnCam.addEventListener('click', function () {
+        Audio.unlock();
+        Audio.playUiClick();
+        if (camControlBar) {
+          camControlBar.classList.toggle('hidden');
+          const open = !camControlBar.classList.contains('hidden');
+          const isCustomCam = latestState && (Math.abs(latestState.camOrbit || 0) > 0.05 || Math.abs((latestState.camZoom || 1) - 1) > 0.05);
+          btnCam.classList.toggle('active-toggle', open || isCustomCam);
+          if (latestState) syncCameraBarUI(latestState);
+        } else {
+          game.toggleCameraMode();
+        }
+      });
+    }
+    if (camOrbitSlider) {
+      camOrbitSlider.addEventListener('input', function () {
+        const v = parseInt(camOrbitSlider.value, 10) / 100;
+        game.setCamOrbit(v);
+      });
+    }
+    camPresetBtns.forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        Audio.unlock();
+        Audio.playUiClick();
+        game.setCamOrbit(parseFloat(btn.dataset.orbit));
+      });
+    });
+    if (btnCamZoomIn) {
+      btnCamZoomIn.addEventListener('click', function () {
+        Audio.unlock();
+        Audio.playUiClick();
+        game.adjustCamZoom(-0.12);
+      });
+    }
+    if (btnCamZoomOut) {
+      btnCamZoomOut.addEventListener('click', function () {
+        Audio.unlock();
+        Audio.playUiClick();
+        game.adjustCamZoom(0.12);
+      });
+    }
+    if (btnCamReset) {
+      btnCamReset.addEventListener('click', function () {
+        game.resetFreeCamera();
+      });
+    }
+    if (btnCamClose && camControlBar) {
+      btnCamClose.addEventListener('click', function () {
+        Audio.unlock();
+        Audio.playUiClick();
+        camControlBar.classList.add('hidden');
+        const isCustomCam = latestState && (Math.abs(latestState.camOrbit || 0) > 0.05 || Math.abs((latestState.camZoom || 1) - 1) > 0.05);
+        if (btnCam) btnCam.classList.toggle('active-toggle', !!isCustomCam);
+      });
+    }
     btnMath.addEventListener('click', openMathModal);
     btnShop.addEventListener('click', openShopModal);
 

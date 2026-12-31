@@ -1030,21 +1030,173 @@ body {
 }
 
 #drag-pill {
-  position: absolute;
-  transform: translate(-50%, -50%);
+  position: fixed;
+  left: 50%;
+  bottom: calc(64px + env(safe-area-inset-bottom));
+  top: auto;
+  transform: translateX(-50%);
   padding: 5px 14px;
   border-radius: 999px;
-  background: rgba(18, 32, 58, 0.85);
+  background: rgba(16, 28, 52, 0.82);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
   border: 2px solid #ffe14d;
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 900;
   color: #ffffff;
   white-space: nowrap;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
+  transition: border-color 0.14s ease, background 0.14s ease;
 }
 #drag-pill.pill-cancel {
-  border-color: rgba(255, 255, 255, 0.45);
+  border-color: rgba(255, 255, 255, 0.42);
   color: #dce8ff;
+}
+#drag-pill.pill-lock-head {
+  background: rgba(180, 32, 46, 0.9);
+  border-color: #ffe033;
+  color: #fff6b8;
+  box-shadow: 0 0 16px rgba(255, 224, 51, 0.65);
+}
+#drag-pill.pill-lock-hit {
+  background: rgba(196, 44, 58, 0.88);
+  border-color: #ff9eaa;
+  color: #ffffff;
+  box-shadow: 0 0 14px rgba(255, 71, 87, 0.55);
+}
+
+/* Fade out upper HUD banners & camera bar while actively aiming so the sky & trajectory are 100% unobstructed! */
+body.is-aiming #turn-banner-wrap,
+body.is-aiming #cam-control-bar {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+/* ==================== UNLOCKED FREE-CAMERA CONTROL BAR ==================== */
+.cam-control-bar {
+  position: fixed;
+  top: calc(64px + env(safe-area-inset-top));
+  right: calc(12px + env(safe-area-inset-right));
+  width: min(326px, calc(100vw - 24px));
+  padding: 9px 11px 8px;
+  border-radius: 16px;
+  background: rgba(16, 30, 56, 0.84);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 2px solid rgba(160, 214, 255, 0.48);
+  box-shadow: 0 8px 22px rgba(8, 22, 48, 0.35);
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  transition: opacity 0.16s ease;
+}
+.cam-control-bar.hidden {
+  display: none;
+}
+.cam-bar-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.cam-preset-btn {
+  flex: 1 1 0;
+  padding: 5px 6px;
+  border-radius: 10px;
+  border: 1.5px solid rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.12);
+  color: #e6f2ff;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.cam-preset-btn.active {
+  background: linear-gradient(180deg, #3ea3ff 0%, #1966d6 100%);
+  border-color: #ffe359;
+  color: #ffffff;
+}
+.cam-mini-btn {
+  width: 30px;
+  height: 28px;
+  border-radius: 9px;
+  border: 1.5px solid rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 900;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.cam-mini-btn:active,
+.cam-preset-btn:active {
+  transform: scale(0.94);
+}
+.cam-mini-btn.cam-close {
+  background: rgba(255, 82, 102, 0.28);
+  border-color: rgba(255, 160, 175, 0.45);
+  font-size: 12px;
+}
+.cam-slider-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.cam-slider-label {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #cbe7ff;
+  white-space: nowrap;
+}
+#cam-orbit-slider {
+  flex: 1 1 auto;
+  accent-color: #ffe047;
+  height: 6px;
+  cursor: pointer;
+}
+.cam-slider-val {
+  min-width: 34px;
+  text-align: right;
+  font-size: 11.5px;
+  font-weight: 900;
+  color: #ffe264;
+}
+.cam-bar-tip {
+  font-size: 10.5px;
+  color: rgba(220, 238, 255, 0.85);
+  text-align: center;
+  line-height: 1.25;
+}
+@media (max-width: 820px) {
+  .cam-control-bar {
+    top: calc(96px + env(safe-area-inset-top));
+    right: 50%;
+    transform: translateX(50%);
+    width: min(350px, calc(100vw - 18px));
+  }
+  #drag-pill {
+    bottom: calc(56px + env(safe-area-inset-bottom));
+    font-size: 12.5px;
+    padding: 4px 12px;
+  }
+}
+@media (max-height: 480px) {
+  .cam-control-bar {
+    top: calc(46px + env(safe-area-inset-top));
+    padding: 6px 9px;
+    gap: 4px;
+  }
+  .cam-bar-tip {
+    display: none;
+  }
+  #drag-pill {
+    bottom: calc(44px + env(safe-area-inset-bottom));
+    font-size: 11.5px;
+    padding: 3px 10px;
+  }
 }
 
 /* ==================== FLOATING 3D POPUPS ==================== */

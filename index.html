@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>球球的弓箭堡垒：城堡战争 | qiuqiu Archery Bastions: Castle War</title>
-  <link rel="stylesheet" href="css/style.css?v=20261230b" />
+  <link rel="stylesheet" href="css/style.css?v=20261231" />
 </head>
 <body>
   <!-- 3D WebGL Canvas -->
@@ -60,7 +60,7 @@
 
     <div class="hud-group hud-tools">
       <button id="btn-scout" class="icon-btn" title="侦察敌方城堡">🔭</button>
-      <button id="btn-cam" class="icon-btn" title="切换原版视角 / 全景视角">🎥</button>
+      <button id="btn-cam" class="icon-btn" title="自由旋转与缩放视角">🎥</button>
       <button id="btn-math" class="hud-pill math-pill" title="做200以内加减法与九九乘法赚积分！">
         <span>🧮</span>
         <span>赚积分</span>
@@ -72,6 +72,25 @@
       </button>
     </div>
   </header>
+
+  <!-- Collapsible Free-Camera Control Bar (toggle via 🎥; also supports 2-finger drag/pinch & right-click drag/wheel!) -->
+  <div id="cam-control-bar" class="cam-control-bar hidden">
+    <div class="cam-bar-row">
+      <button type="button" class="cam-preset-btn active" data-orbit="0">后背</button>
+      <button type="button" class="cam-preset-btn" data-orbit="0.45">斜侧</button>
+      <button type="button" class="cam-preset-btn" data-orbit="1">全景</button>
+      <button type="button" id="btn-cam-zoom-in" class="cam-mini-btn" title="拉近视角">＋</button>
+      <button type="button" id="btn-cam-zoom-out" class="cam-mini-btn" title="拉远视角">－</button>
+      <button type="button" id="btn-cam-reset" class="cam-mini-btn" title="复位视角">↺</button>
+      <button type="button" id="btn-cam-close" class="cam-mini-btn cam-close" title="收起">✕</button>
+    </div>
+    <div class="cam-slider-row">
+      <span class="cam-slider-label">🔄 角度</span>
+      <input id="cam-orbit-slider" type="range" min="-25" max="105" value="0" step="1" aria-label="自由旋转视角角度" />
+      <span id="cam-orbit-val" class="cam-slider-val">0°</span>
+    </div>
+    <div class="cam-bar-tip">💡 也可双指拖动/捏合 或 鼠标右键拖动/滚轮 随时自由旋转缩放</div>
+  </div>
 
   <!-- Turn Indicator Banner, Wind Badge & Level Tip -->
   <div id="turn-banner-wrap">
@@ -280,8 +299,8 @@
   <script src="js/textures.js?v=20261230"></script>
   <script src="js/levels.js?v=20261230b"></script>
   <script src="js/models.js?v=20261230b"></script>
-  <script src="js/effects.js?v=20261230b"></script>
-  <script src="js/game.js?v=20261230b"></script>
-  <script src="js/main.js?v=20261230b"></script>
+  <script src="js/effects.js?v=20261231"></script>
+  <script src="js/game.js?v=20261231"></script>
+  <script src="js/main.js?v=20261231"></script>
 </body>
 </html>

@@ -76,10 +76,21 @@
       this.aimPower = 0;
       this.aimValid = false;
 
-      // Camera mode & state
+      // Camera mode & unlocked free-orbit state
       this.cameraMode = 'original';
       this.scoutingEnemy = false;
       this.introTimer = 0;
+      // Continuous free camera controls (player-adjustable & persistent across turns!)
+      // camOrbit: 0 = behind-blue-archers, 0.45 = 3/4 tactical side-peek, 1.0 = full side-profile
+      this.camOrbit = 0;
+      this.camPitchOffset = 0;
+      this.camPanX = 0;
+      this.camZoom = 1.0;
+
+      // Free-camera pointer/touch gesture state
+      this._camDrag = { active: false, pointerId: null, lastX: 0, lastY: 0 };
+      this._activeTouches = new Map();
+      this._pinchState = { active: false, lastDist: 0, lastMidX: 0, lastMidY: 0 };
 
       this.camPos = new THREE.Vector3(-21, 10.2, 7.8);
       this.camLook = new THREE.Vector3(7, 5.1, -0.3);
@@ -566,11 +577,55 @@
     toggleCameraMode() {
       Audio.unlock();
       Audio.playUiClick();
-      this.cameraMode = this.cameraMode === 'original' ? 'wide' : 'original';
+      if (this.camOrbit > 0.55) {
+        this.camOrbit = 0;
+        this.cameraMode = 'original';
+      } else {
+        this.camOrbit = 1.0;
+        this.cameraMode = 'wide';
+      }
       this.scoutingEnemy = false;
       this.introTimer = 0;
       this._notifyUI();
       return this.cameraMode;
+    }
+
+    /** Set continuous camera orbit angle: -0.25 (left peek) .. 0 (behind) .. 0.45 (3/4) .. 1.0 (side) */
+    setCamOrbit(val) {
+      this.camOrbit = Math.max(-0.25, Math.min(1.05, Number(val) || 0));
+      this.cameraMode = this.camOrbit >= 0.72 ? 'wide' : 'original';
+      this.scoutingEnemy = false;
+      this.introTimer = 0;
+      this._notifyUI();
+    }
+
+    /** Set camera horizontal pan (-10 .. +14) toward Blue or Red castle */
+    setCamPanX(val) {
+      this.camPanX = Math.max(-10, Math.min(14, Number(val) || 0));
+      this.scoutingEnemy = false;
+      this.introTimer = 0;
+      this._notifyUI();
+    }
+
+    /** Adjust camera zoom multiplier (0.62 = zoom in closer, 1.45 = zoom out wider) */
+    adjustCamZoom(delta) {
+      this.camZoom = Math.max(0.62, Math.min(1.45, this.camZoom + delta));
+      this.introTimer = 0;
+      this._notifyUI();
+    }
+
+    /** Reset free camera back to default behind-archers framing */
+    resetFreeCamera() {
+      Audio.unlock();
+      Audio.playUiClick();
+      this.camOrbit = 0;
+      this.camPitchOffset = 0;
+      this.camPanX = 0;
+      this.camZoom = 1.0;
+      this.cameraMode = 'original';
+      this.scoutingEnemy = false;
+      this.introTimer = 0;
+      this._notifyUI();
     }
 
     restartLevel() {
@@ -685,10 +740,77 @@
         }
       };
 
+      const cancelBowDrag = () => {
+        if (!this.isDragging) return;
+        this.isDragging = false;
+        this.activePointerId = null;
+        this.aimValid = false;
+        this.aimPower = 0;
+        this.effects.hideTrajectory();
+        if (this.ui.onDragUpdate) this.ui.onDragUpdate({ active: false });
+        this.blueUnits.forEach((u) => {
+          const notched = u.aimPivot && u.aimPivot.userData && u.aimPivot.userData.notchedArrow;
+          if (notched) notched.position.x = 0.5;
+        });
+      };
+
+      const applyOrbitDelta = (dx, dy) => {
+        this.scoutingEnemy = false;
+        this.introTimer = 0;
+        // Dragging right/left orbits smoothly between behind-archers (0) and side-profile (1)
+        const orbitScale = window.innerWidth < 640 ? 0.0042 : 0.0028;
+        this.camOrbit = Math.max(-0.25, Math.min(1.05, this.camOrbit + dx * orbitScale));
+        this.camPitchOffset = Math.max(-4.5, Math.min(11, this.camPitchOffset + dy * 0.035));
+        this.cameraMode = this.camOrbit >= 0.72 ? 'wide' : 'original';
+        this._notifyUI();
+      };
+
+      // Prevent browser context menu on right-click drag so PC players can freely orbit camera!
+      canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+      // Mouse wheel zooms camera smoothly in/out!
+      canvas.addEventListener(
+        'wheel',
+        (e) => {
+          if (this.state === 'TITLE') return;
+          e.preventDefault();
+          const step = e.deltaY > 0 ? 0.075 : -0.075;
+          this.adjustCamZoom(step);
+        },
+        { passive: false }
+      );
+
       if (global.PointerEvent) {
         canvas.addEventListener('pointerdown', (e) => {
-          if (e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') return;
           e.preventDefault();
+          // Track touch pointers for 2-finger free camera orbit & pinch-zoom!
+          if (e.pointerType === 'touch') {
+            this._activeTouches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+            if (this._activeTouches.size >= 2) {
+              // Switch cleanly to 2-finger camera control without accidentally shooting!
+              cancelBowDrag();
+              const pts = Array.from(this._activeTouches.values());
+              this._pinchState.active = true;
+              this._pinchState.lastDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+              this._pinchState.lastMidX = (pts[0].x + pts[1].x) * 0.5;
+              this._pinchState.lastMidY = (pts[0].y + pts[1].y) * 0.5;
+              return;
+            }
+          }
+
+          // PC Right-click / Middle-click / Shift+Left-click -> Free Camera Orbit!
+          if (
+            e.pointerType === 'mouse' &&
+            (e.button === 2 || e.button === 1 || (e.button === 0 && e.shiftKey))
+          ) {
+            this._camDrag.active = true;
+            this._camDrag.pointerId = e.pointerId;
+            this._camDrag.lastX = e.clientX;
+            this._camDrag.lastY = e.clientY;
+            return;
+          }
+
+          if (e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') return;
           startDrag(e.clientX, e.clientY, e.pointerId);
         });
 
@@ -696,6 +818,40 @@
         global.addEventListener(
           'pointermove',
           (e) => {
+            if (e.pointerType === 'touch' && this._activeTouches.has(e.pointerId)) {
+              this._activeTouches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+              if (this._pinchState.active && this._activeTouches.size >= 2) {
+                e.preventDefault();
+                const pts = Array.from(this._activeTouches.values());
+                const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+                const midX = (pts[0].x + pts[1].x) * 0.5;
+                const midY = (pts[0].y + pts[1].y) * 0.5;
+                const dx = midX - this._pinchState.lastMidX;
+                const dy = midY - this._pinchState.lastMidY;
+                if (this._pinchState.lastDist > 12 && dist > 12) {
+                  const zoomRatio = this._pinchState.lastDist / dist;
+                  if (Math.abs(zoomRatio - 1) > 0.005) {
+                    this.camZoom = Math.max(0.62, Math.min(1.45, this.camZoom * zoomRatio));
+                  }
+                }
+                applyOrbitDelta(dx, dy);
+                this._pinchState.lastDist = dist;
+                this._pinchState.lastMidX = midX;
+                this._pinchState.lastMidY = midY;
+                return;
+              }
+            }
+
+            if (this._camDrag.active && e.pointerId === this._camDrag.pointerId) {
+              e.preventDefault();
+              const dx = e.clientX - this._camDrag.lastX;
+              const dy = e.clientY - this._camDrag.lastY;
+              this._camDrag.lastX = e.clientX;
+              this._camDrag.lastY = e.clientY;
+              applyOrbitDelta(dx, dy);
+              return;
+            }
+
             if (!this.isDragging || e.pointerId !== this.activePointerId) return;
             e.preventDefault();
             moveDrag(e.clientX, e.clientY, e.pointerId);
@@ -703,8 +859,22 @@
           { passive: false }
         );
 
-        global.addEventListener('pointerup', (e) => finishDrag(e.pointerId));
-        global.addEventListener('pointercancel', (e) => finishDrag(e.pointerId));
+        const onPointerEnd = (e) => {
+          if (e.pointerType === 'touch') {
+            this._activeTouches.delete(e.pointerId);
+            if (this._activeTouches.size < 2) {
+              this._pinchState.active = false;
+            }
+          }
+          if (this._camDrag.active && e.pointerId === this._camDrag.pointerId) {
+            this._camDrag.active = false;
+            this._camDrag.pointerId = null;
+          }
+          finishDrag(e.pointerId);
+        };
+
+        global.addEventListener('pointerup', onPointerEnd);
+        global.addEventListener('pointercancel', onPointerEnd);
       } else {
         // Fallback for older mobile WebViews without PointerEvent
         canvas.addEventListener(
@@ -712,6 +882,17 @@
           (e) => {
             if (e.touches.length === 0) return;
             e.preventDefault();
+            if (e.touches.length >= 2) {
+              cancelBowDrag();
+              this._pinchState.active = true;
+              this._pinchState.lastDist = Math.hypot(
+                e.touches[1].clientX - e.touches[0].clientX,
+                e.touches[1].clientY - e.touches[0].clientY
+              );
+              this._pinchState.lastMidX = (e.touches[0].clientX + e.touches[1].clientX) * 0.5;
+              this._pinchState.lastMidY = (e.touches[0].clientY + e.touches[1].clientY) * 0.5;
+              return;
+            }
             const t = e.touches[0];
             startDrag(t.clientX, t.clientY, t.identifier);
           },
@@ -720,6 +901,23 @@
         global.addEventListener(
           'touchmove',
           (e) => {
+            if (this._pinchState.active && e.touches.length >= 2) {
+              e.preventDefault();
+              const dist = Math.hypot(
+                e.touches[1].clientX - e.touches[0].clientX,
+                e.touches[1].clientY - e.touches[0].clientY
+              );
+              const midX = (e.touches[0].clientX + e.touches[1].clientX) * 0.5;
+              const midY = (e.touches[0].clientY + e.touches[1].clientY) * 0.5;
+              if (this._pinchState.lastDist > 12 && dist > 12) {
+                this.camZoom = Math.max(0.62, Math.min(1.45, this.camZoom * (this._pinchState.lastDist / dist)));
+              }
+              applyOrbitDelta(midX - this._pinchState.lastMidX, midY - this._pinchState.lastMidY);
+              this._pinchState.lastDist = dist;
+              this._pinchState.lastMidX = midX;
+              this._pinchState.lastMidY = midY;
+              return;
+            }
             if (!this.isDragging) return;
             for (let i = 0; i < e.touches.length; i++) {
               if (e.touches[i].identifier === this.activePointerId) {
@@ -732,6 +930,7 @@
           { passive: false }
         );
         global.addEventListener('touchend', (e) => {
+          if (e.touches.length < 2) this._pinchState.active = false;
           for (let i = 0; i < e.changedTouches.length; i++) {
             if (e.changedTouches[i].identifier === this.activePointerId) {
               finishDrag(e.changedTouches[i].identifier);
@@ -739,12 +938,20 @@
             }
           }
         });
-        global.addEventListener('touchcancel', () => finishDrag(null));
+        global.addEventListener('touchcancel', () => {
+          this._pinchState.active = false;
+          finishDrag(null);
+        });
       }
 
       // Prevent pull-to-refresh / rubber-band scroll on canvas in iOS Safari & WeChat
       canvas.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
-      global.addEventListener('blur', () => finishDrag(null));
+      global.addEventListener('blur', () => {
+        this._activeTouches.clear();
+        this._pinchState.active = false;
+        this._camDrag.active = false;
+        finishDrag(null);
+      });
     }
 
     _computeAimFromDrag() {
@@ -775,6 +982,113 @@
       Audio.playDrawStretch(this.aimPower);
     }
 
+    /** Simulate exact lead-arrow physics to find the true 3D landing point & target lock! */
+    _predictTrajectoryImpact(origin, vx0, vy0, skill) {
+      let px = origin.x;
+      let py = origin.y;
+      const pz = origin.z || 0;
+      let vx = vx0;
+      let vy = vy0;
+      const stepDt = 0.018;
+      const maxSteps = 230; // ~4.14s max flight
+      const hitRad = skill === 'normal' || skill === 'fire' ? 0.5 : 0.72;
+      const tntRad = skill === 'normal' ? 0.85 : 1.15;
+      const islands = this.currentLevelData
+        ? [this.currentLevelData.blueIsland, this.currentLevelData.redIsland]
+        : [];
+
+      for (let s = 1; s <= maxSteps; s++) {
+        const t = s * stepDt;
+        vx += this.windAccel * stepDt;
+        vy -= GRAVITY * stepDt;
+        px += vx * stepDt;
+        py += vy * stepDt;
+
+        // 1. TNT Barrels
+        for (let i = 0; i < this.tntBarrels.length; i++) {
+          const b = this.tntBarrels[i];
+          if (b.exploded) continue;
+          if (Math.hypot(px - b.x, py - (b.y + 0.6)) <= tntRad) {
+            return { hit: true, kind: 'tnt', x: b.x, y: b.y + 0.6, z: b.z || 0, time: t };
+          }
+        }
+
+        // 2. Enemy Red Units (balloon / headshot / body)
+        for (let i = 0; i < this.redUnits.length; i++) {
+          const u = this.redUnits[i];
+          if (!u.alive) continue;
+          const ux = u.root.position.x;
+          const uy = u.root.position.y;
+          const uz = u.root.position.z;
+          const sc = u.scale;
+
+          if (u.role === 'balloon' && Math.hypot(px - ux, py - (uy + 3.55 * sc)) <= 1.55 * sc) {
+            return { hit: true, kind: 'headshot', x: ux, y: uy + 3.55 * sc, z: uz, time: t };
+          }
+          const headY = uy + 1.54 * sc;
+          if (Math.hypot(px - ux, py - headY) <= hitRad * sc) {
+            return { hit: true, kind: 'headshot', x: ux, y: headY, z: uz, time: t };
+          }
+          if (Math.abs(px - ux) <= hitRad * sc && py >= uy + 0.12 && py <= uy + 1.24 * sc) {
+            const shielded = u.role === 'shield' && skill === 'normal' && vy > -6.5 && px < ux + 0.12;
+            return {
+              hit: true,
+              kind: shielded ? 'block' : 'enemy',
+              x: ux,
+              y: Math.max(uy + 0.4, Math.min(uy + 1.15 * sc, py)),
+              z: uz,
+              time: t
+            };
+          }
+        }
+
+        // 3. Castle Blocks (same minZ/maxZ check as real projectiles!)
+        if (t > 0.18) {
+          for (let i = 0; i < this.blocks.length; i++) {
+            const blk = this.blocks[i];
+            if (blk.destroyed) continue;
+            if (
+              px >= blk.minX - 0.12 &&
+              px <= blk.maxX + 0.12 &&
+              py >= blk.minY - 0.08 &&
+              py <= blk.maxY + 0.08 &&
+              pz >= blk.minZ - 0.25 &&
+              pz <= blk.maxZ + 0.25
+            ) {
+              return { hit: true, kind: 'block', x: px, y: py, z: pz, time: t };
+            }
+          }
+        }
+
+        // 4. Viking Ships
+        if (t > 0.18) {
+          for (let i = 0; i < this.ships.length; i++) {
+            const sh = this.ships[i];
+            if (Math.abs(px - sh.baseX) <= 2.2 && py <= 1.5 && py >= 0.2) {
+              return { hit: true, kind: 'block', x: px, y: 1.48, z: pz, time: t };
+            }
+          }
+        }
+
+        // 5. Islands
+        if (t > 0.2) {
+          for (let i = 0; i < islands.length; i++) {
+            const isl = islands[i];
+            if (Math.abs(px - isl.x) <= isl.rx * 0.96 && py <= isl.y + 0.08 && py >= isl.y - 2.0) {
+              return { hit: true, kind: 'ground', x: px, y: isl.y + 0.1, z: pz, time: t };
+            }
+          }
+        }
+
+        // 6. Ocean / out of bounds
+        if (py <= 0.15 || px > 42) {
+          return { hit: true, kind: 'ground', x: px, y: Math.max(0.2, py), z: pz, time: t };
+        }
+      }
+
+      return { hit: false, kind: 'none', x: px, y: Math.max(0.2, py), z: pz, time: 2.0 };
+    }
+
     _updateDragVisuals() {
       if (!this.isDragging || !this.aimValid) {
         this.effects.hideTrajectory();
@@ -803,12 +1117,22 @@
         shooter = archers.length > 0 ? archers[0] : this.blueUnits.find((u) => u.alive);
       }
 
+      let hitInfo = null;
       if (shooter) {
+        const originYOffset =
+          this.selectedSkill === 'thor'
+            ? 1.45 * shooter.scale
+            : this.selectedSkill === 'frost'
+            ? 1.4 * shooter.scale
+            : this.selectedSkill === 'firework'
+            ? 1.3 * shooter.scale
+            : 1.15 * shooter.scale;
         const origin = new THREE.Vector3(
-          shooter.root.position.x + 0.5,
-          shooter.root.position.y + 1.15 * shooter.scale,
+          shooter.root.position.x + 0.55,
+          shooter.root.position.y + originYOffset,
           0
         );
+        hitInfo = this._predictTrajectoryImpact(origin, vx, vy, this.selectedSkill);
         const dotColor =
           this.selectedSkill === 'thor'
             ? 0x5cf4ff
@@ -819,7 +1143,7 @@
             : this.selectedSkill === 'firework'
             ? 0xff7ae5
             : 0xffffff;
-        this.effects.updateTrajectory(origin, vx, vy, GRAVITY, dotColor, this.windAccel, this.clockTime);
+        this.effects.updateTrajectory(origin, vx, vy, GRAVITY, dotColor, this.windAccel, this.clockTime, hitInfo);
       }
 
       this.blueUnits.forEach((u) => {
@@ -848,7 +1172,8 @@
           curY: this.dragCurrent.y,
           angleDeg: Math.round((this.aimAngle * 180) / Math.PI),
           powerPct: Math.round(this.aimPower * 100),
-          skill: this.selectedSkill
+          skill: this.selectedSkill,
+          hitKind: hitInfo ? hitInfo.kind : 'none'
         });
       }
     }
@@ -2002,15 +2327,43 @@
 
       if (this.introTimer > 0) this.introTimer = Math.max(0, this.introTimer - realDt);
 
-      // Calibrated behind-blue-archers framing:
-      // Steps far enough behind & slightly elevated so Thor (left tower), ALL 6 center Blue Archers,
-      // Ice Wizard (right turret), AND the full Red Castle ahead are 100% visible with zero clipping!
+      // Calibrated behind-blue-archers framing (orbit = 0) & full side-profile framing (orbit = 1)
       const behindBluePosX = blueX - (isPortrait ? 19.5 : 17.2);
       const behindBluePosY = blueY + (isPortrait ? 13.6 : 12.2);
       const behindBluePosZ = isPortrait ? 2.4 : 7.6;
       const behindBlueLookX = isPortrait ? 0.2 : 1.6;
       const behindBlueLookY = midY + (isPortrait ? 1.8 : 1.5);
       const behindBlueLookZ = isPortrait ? -1.1 : -0.6;
+
+      const baseZ = this._getBaseCameraZ();
+      const sidePosX = 0.2;
+      const sidePosY = midY + (isPortrait ? 8.2 : 7.2);
+      const sidePosZ = baseZ;
+      const sideLookX = 0.6;
+      const sideLookY = midY + 2.4;
+      const sideLookZ = 0;
+
+      // Helper to compute player's unlocked free-orbit camera pose at any orbit/pan/pitch/zoom!
+      const computeFreeView = (orbitVal) => {
+        const o = Math.max(-0.25, Math.min(1.05, orbitVal));
+        const arcZ = o > 0 ? Math.sin(Math.min(1, o) * Math.PI) * (isPortrait ? 18.0 : 5.5) : 0;
+        const px = behindBluePosX + (sidePosX - behindBluePosX) * o + this.camPanX;
+        const py = Math.max(4.4, behindBluePosY + (sidePosY - behindBluePosY) * o + this.camPitchOffset);
+        const pz = behindBluePosZ + (sidePosZ - behindBluePosZ) * o + arcZ;
+
+        const lx = behindBlueLookX + (sideLookX - behindBlueLookX) * o + this.camPanX;
+        const ly = behindBlueLookY + (sideLookY - behindBlueLookY) * o;
+        const lz = behindBlueLookZ + (sideLookZ - behindBlueLookZ) * o;
+
+        // Apply smooth zoom around look target
+        const zScale = this.camZoom;
+        return {
+          pos: new THREE.Vector3(lx + (px - lx) * zScale, Math.max(3.8, ly + (py - ly) * zScale), lz + (pz - lz) * zScale),
+          look: new THREE.Vector3(lx, ly, lz)
+        };
+      };
+
+      const userView = computeFreeView(this.camOrbit);
 
       const redClosePosX = redX - (isPortrait ? 11.2 * portraitFactor * 0.78 : 8.8);
       const redClosePosY = redY + 6.2;
@@ -2029,19 +2382,25 @@
           this.camTargetPos.set(redClosePosX, redClosePosY, redClosePosZ);
           this.camTargetLook.set(redCloseLookX, redCloseLookY, 0);
         } else {
-          // Close-up showcase on Blue Castle showing ALL 6 archers + Thor + Wizard cleanly above #prep-panel!
-          if (isPortrait) {
-            this.camTargetPos.set(blueX + 6.5, blueY + 7.8, 17.2);
-            this.camTargetLook.set(blueX - 0.2, blueY - 0.4, 0);
+          // Close-up showcase on Blue Castle (also responds smoothly to free orbit & zoom!)
+          const prepBasePos = isPortrait
+            ? new THREE.Vector3(blueX + 6.5, blueY + 7.8, 17.2)
+            : new THREE.Vector3(blueX + 6.5, blueY + 7.2, 16.4);
+          const prepBaseLook = isPortrait
+            ? new THREE.Vector3(blueX - 0.2, blueY - 0.4, 0)
+            : new THREE.Vector3(blueX - 0.2, blueY + 1.5, 0);
+          if (Math.abs(this.camOrbit) > 0.04 || Math.abs(this.camPanX) > 0.2 || Math.abs(this.camZoom - 1) > 0.04) {
+            this.camTargetPos.copy(userView.pos);
+            this.camTargetLook.copy(userView.look);
           } else {
-            this.camTargetPos.set(blueX + 6.5, blueY + 7.2, 16.4);
-            this.camTargetLook.set(blueX - 0.2, blueY + 1.5, 0);
+            this.camTargetPos.copy(prepBasePos);
+            this.camTargetLook.copy(prepBaseLook);
           }
         }
         lerpSpeed = 4.6;
-      } else if (this.cameraMode === 'wide') {
-        const baseZ = this._getBaseCameraZ();
-        if ((this.state === 'PLAYER_FIRING' || this.state === 'ENEMY_FIRING') && this.projectiles.length > 0) {
+      } else if (this.camOrbit >= 0.72) {
+        // Wide / Side-Profile unlocked view: stays stable on full battlefield while allowing custom pan & zoom!
+        if ((this.state === 'PLAYER_FIRING' || this.state === 'ENEMY_FIRING') && this.projectiles.length > 0 && Math.abs(this.camPanX) < 0.5) {
           let sumX = 0,
             sumY = 0;
           for (let i = 0; i < this.projectiles.length; i++) {
@@ -2050,21 +2409,26 @@
           }
           const avgX = Math.max(-8, Math.min(10, sumX / this.projectiles.length));
           const avgY = Math.max(3.5, Math.min(14, sumY / this.projectiles.length));
-          this.camTargetPos.set(avgX * 0.65, 8.8 + avgY * 0.2, baseZ * 0.86);
-          this.camTargetLook.set(avgX * 0.85, Math.max(4.2, avgY * 0.5), 0);
+          this.camTargetPos.set(
+            userView.pos.x + avgX * 0.35,
+            userView.pos.y + (avgY - 5) * 0.14,
+            userView.pos.z * 0.92
+          );
+          this.camTargetLook.set(userView.look.x + avgX * 0.5, Math.max(3.8, avgY * 0.45), 0);
         } else {
-          this.camTargetPos.set(0, 9.2, baseZ);
-          this.camTargetLook.set(0, 4.4, 0);
+          this.camTargetPos.copy(userView.pos);
+          this.camTargetLook.copy(userView.look);
         }
+        lerpSpeed = 5.2;
       } else {
         if (this.state === 'TITLE') {
-          this.camTargetPos.set(behindBluePosX, behindBluePosY, behindBluePosZ);
-          this.camTargetLook.set(behindBlueLookX, behindBlueLookY, behindBlueLookZ);
+          this.camTargetPos.copy(userView.pos);
+          this.camTargetLook.copy(userView.look);
         } else if (this.state === 'VICTORY') {
           this.camTargetPos.set(redClosePosX, redClosePosY, redClosePosZ);
           this.camTargetLook.set(redCloseLookX, redCloseLookY, 0);
         } else if (this.state === 'DEFEAT') {
-          this.camTargetPos.set(behindBluePosX, behindBluePosY, behindBluePosZ);
+          this.camTargetPos.copy(userView.pos);
           this.camTargetLook.set(blueX + 1.0, blueY + 3.6, 0);
         } else if (this.state === 'PLAYER_AIM') {
           if (this.introTimer > 0 || this.scoutingEnemy) {
@@ -2072,17 +2436,16 @@
             this.camTargetLook.set(redCloseLookX, redCloseLookY, 0);
             lerpSpeed = 4.4;
           } else if (this.isDragging) {
-            this.camTargetPos.set(
-              behindBluePosX - 1.2,
-              behindBluePosY + 0.5,
-              behindBluePosZ + (isPortrait ? 0.5 : 1.0)
-            );
-            this.camTargetLook.set(behindBlueLookX + 0.6, behindBlueLookY + 0.4, behindBlueLookZ);
-            lerpSpeed = 5.4;
+            // Subtle tactical side-peek (+0.16 orbit) when aiming from default dead-behind view so depth reads clearer!
+            const aimOrbit = this.camOrbit < 0.18 ? this.camOrbit + 0.16 : this.camOrbit;
+            const dragView = computeFreeView(aimOrbit);
+            this.camTargetPos.copy(dragView.pos);
+            this.camTargetLook.copy(dragView.look);
+            lerpSpeed = 5.2;
           } else {
-            this.camTargetPos.set(behindBluePosX, behindBluePosY, behindBluePosZ);
-            this.camTargetLook.set(behindBlueLookX, behindBlueLookY, behindBlueLookZ);
-            lerpSpeed = 4.4;
+            this.camTargetPos.copy(userView.pos);
+            this.camTargetLook.copy(userView.look);
+            lerpSpeed = 5.0;
           }
         } else if (this.state === 'PLAYER_FIRING') {
           if (this.projectiles.length > 0) {
@@ -2099,14 +2462,14 @@
             const ease = t * t * (3 - 2 * t);
             const endY = Math.max(redClosePosY, Math.min(redY + 8.4, avgY * 0.35 + redY + 3.4));
             this.camTargetPos.set(
-              behindBluePosX + (redClosePosX - behindBluePosX) * ease,
-              behindBluePosY + (endY - behindBluePosY) * ease,
-              behindBluePosZ + (redClosePosZ - behindBluePosZ) * ease
+              userView.pos.x + (redClosePosX - userView.pos.x) * ease,
+              userView.pos.y + (endY - userView.pos.y) * ease,
+              userView.pos.z + (redClosePosZ - userView.pos.z) * ease
             );
             this.camTargetLook.set(
-              behindBlueLookX + (redCloseLookX - behindBlueLookX) * ease,
-              behindBlueLookY + (redCloseLookY - behindBlueLookY) * ease,
-              behindBlueLookZ * (1 - ease)
+              userView.look.x + (redCloseLookX - userView.look.x) * ease,
+              userView.look.y + (redCloseLookY - userView.look.y) * ease,
+              userView.look.z * (1 - ease)
             );
             lerpSpeed = 6.2;
           } else {
@@ -2127,19 +2490,19 @@
             const t = Math.max(0, Math.min(1, rawProg * 1.4));
             const ease = t * t * (3 - 2 * t);
             this.camTargetPos.set(
-              redClosePosX + (behindBluePosX - redClosePosX) * ease,
-              redClosePosY + (behindBluePosY - redClosePosY) * ease,
-              redClosePosZ + (behindBluePosZ - redClosePosZ) * ease
+              redClosePosX + (userView.pos.x - redClosePosX) * ease,
+              redClosePosY + (userView.pos.y - redClosePosY) * ease,
+              redClosePosZ + (userView.pos.z - redClosePosZ) * ease
             );
             this.camTargetLook.set(
-              redCloseLookX + (behindBlueLookX - redCloseLookX) * ease,
-              redCloseLookY + (behindBlueLookY - redCloseLookY) * ease,
-              behindBlueLookZ * ease
+              redCloseLookX + (userView.look.x - redCloseLookX) * ease,
+              redCloseLookY + (userView.look.y - redCloseLookY) * ease,
+              userView.look.z * ease
             );
             lerpSpeed = 5.8;
           } else {
-            this.camTargetPos.set(behindBluePosX, behindBluePosY, behindBluePosZ);
-            this.camTargetLook.set(behindBlueLookX, behindBlueLookY, behindBlueLookZ);
+            this.camTargetPos.copy(userView.pos);
+            this.camTargetLook.copy(userView.look);
             lerpSpeed = 5.2;
           }
         }
@@ -2272,6 +2635,9 @@
         equippedSkins: Object.assign({}, Store.data.equippedSkins),
         pointsLog: Store.data.pointsLog.slice(0, 10),
         cameraMode: this.cameraMode,
+        camOrbit: this.camOrbit,
+        camZoom: this.camZoom,
+        camPanX: this.camPanX,
         scoutingEnemy: this.scoutingEnemy
       });
     }
