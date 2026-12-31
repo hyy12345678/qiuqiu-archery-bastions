@@ -404,11 +404,16 @@
         this.ships.push(ship);
       });
 
+      const lvIdx = this.currentLevelIndex;
+      const redBlockHpMult = 2.2 + lvIdx * 0.16;
+
       built.blocks.forEach((bCfg) => {
         const cfg = Object.assign({}, bCfg);
         if (cfg.x < 0) {
           if (hasGoldCastle) cfg.goldSkin = true;
           if (cfg.destructible) cfg.hp = (cfg.hp || 85) + fortifyBonus;
+        } else if (cfg.destructible) {
+          cfg.hp = Math.round((cfg.hp || 85) * redBlockHpMult);
         }
         const blk = Models.createCastleBlock(cfg);
         this.levelGroup.add(blk.group);
@@ -431,9 +436,17 @@
       // Build Blue Units from persistent merge roster + level heroes!
       this._rebuildBlueUnits(-1, 0);
 
-      // Build Red Units
+      // Build Red Units with strengthened HP & Armor Defense scaling across Lv.1 ~ Lv.10!
+      const redHpMult = 1.65 + lvIdx * 0.42;
+      const baseRedDef = 0.08 + lvIdx * 0.03;
       built.redUnits.forEach((uCfg) => {
-        const u = Models.createUnit(uCfg, 'red');
+        const roleDefBonus =
+          uCfg.role === 'boss' ? 0.15 : uCfg.role === 'shield' ? 0.14 : uCfg.role === 'captain' ? 0.1 : 0;
+        const scaledCfg = Object.assign({}, uCfg, {
+          hp: Math.round((uCfg.hp || 65) * redHpMult),
+          defense: Math.min(0.52, baseRedDef + roleDefBonus)
+        });
+        const u = Models.createUnit(scaledCfg, 'red');
         this.levelGroup.add(u.root);
         this.redUnits.push(u);
       });
@@ -1293,12 +1306,49 @@
       }
 
       // Normal or Fire arrow volley (Lv.4~6 shoot 2 arrows, Lv.7~9 shoot 3 arrows, Lv.10 shoots 4 arrows!)
-      let shooters = this._getAliveBlueArchers();
-      if (shooters.length === 0) {
+      let allBlueArchers = this._getAliveBlueArchers();
+      if (allBlueArchers.length === 0) {
         const fallback = this.blueUnits.find((u) => u.alive);
-        if (fallback) shooters = [fallback];
+        if (fallback) allBlueArchers = [fallback];
       }
-      if (shooters.length === 0) return;
+      if (allBlueArchers.length === 0) return;
+
+      // Handle enemy frost/lightning crowd-control on Blue archers (never soft-locks: at least 1 breaks free!)
+      const shooters = [];
+      allBlueArchers.forEach((u) => {
+        if (u.frozenTurns > 0) {
+          u.frozenTurns--;
+          if (u.frozenTurns <= 0 && u.iceCube) u.iceCube.visible = false;
+          this.effects.spawnPopup(
+            new THREE.Vector3(u.root.position.x, u.root.position.y + 2.3 * u.scale, u.root.position.z),
+            '❄️ 冰冻跳过',
+            'popup-frost'
+          );
+        } else if (u.stunTurns > 0) {
+          u.stunTurns--;
+          if (u.stunTurns <= 0) u.stunStars.visible = false;
+          this.effects.spawnPopup(
+            new THREE.Vector3(u.root.position.x, u.root.position.y + 2.3 * u.scale, u.root.position.z),
+            '💫 眩晕跳过',
+            'popup-stun'
+          );
+        } else {
+          shooters.push(u);
+        }
+      });
+      if (shooters.length === 0) {
+        const heroBreak = allBlueArchers[0];
+        heroBreak.frozenTurns = 0;
+        heroBreak.stunTurns = 0;
+        if (heroBreak.iceCube) heroBreak.iceCube.visible = false;
+        if (heroBreak.stunStars) heroBreak.stunStars.visible = false;
+        shooters.push(heroBreak);
+        this.effects.spawnPopup(
+          new THREE.Vector3(heroBreak.root.position.x, heroBreak.root.position.y + 2.5 * heroBreak.scale, heroBreak.root.position.z),
+          '💪 破冰反击!',
+          'popup-combo'
+        );
+      }
 
       this.state = 'PLAYER_FIRING';
       this.turnTimer = 0;
@@ -1378,44 +1428,82 @@
       this.state = 'ENEMY_FIRING';
       this.turnTimer = 0;
 
-      const errRad = ((this.currentLevelData.aiErrorDeg || 4.0) * Math.PI) / 180;
-      const pwrJitter = this.currentLevelData.aiPowerJitter || 0.08;
+      const lvIdx = this.currentLevelIndex;
+      const biome = this.currentBiomeKey || 'meadow';
+      const errRad = ((this.currentLevelData.aiErrorDeg || 4.0) * 0.78 * Math.PI) / 180;
+      const pwrJitter = (this.currentLevelData.aiPowerJitter || 0.08) * 0.78;
 
       Audio.playVolleyRelease(readyShooters.length, 'normal');
 
-      readyShooters.forEach((enemy, idx) => {
-        const target = aliveBlue[Math.floor(Math.random() * aliveBlue.length)];
-        const sx = enemy.root.position.x - 0.55;
-        const sy = enemy.root.position.y + 1.15 * enemy.scale;
-        const tx = target.root.position.x;
-        const ty = target.root.position.y + 1.05;
+      const pickEnemyWeapons = (enemy) => {
+        if (enemy.role === 'boss') {
+          if (biome === 'snow') return ['enemy_frost', 'enemy_bomb', 'enemy_frost'];
+          if (biome === 'volcano') return ['fire', 'enemy_bomb', 'enemy_lightning'];
+          return ['fire', 'enemy_bomb', 'enemy_lightning'];
+        }
+        if (enemy.role === 'captain') {
+          if (biome === 'snow') return ['enemy_frost', 'fire'];
+          if (biome === 'volcano') return ['enemy_lightning', 'fire'];
+          return ['enemy_bomb', 'fire'];
+        }
+        if (enemy.role === 'balloon') {
+          return ['enemy_bomb'];
+        }
+        // Regular Red Archers & Shield Bearers unlock elemental weapons as levels progress!
+        const r = Math.random();
+        if (biome === 'volcano') {
+          return [r < 0.32 ? 'enemy_lightning' : r < 0.68 ? 'fire' : 'normal'];
+        }
+        if (biome === 'snow') {
+          return [r < 0.4 ? 'enemy_frost' : r < 0.62 ? 'fire' : 'normal'];
+        }
+        if (lvIdx >= 3) {
+          return [r < 0.4 ? 'fire' : 'normal'];
+        }
+        if (lvIdx >= 1) {
+          return [r < 0.3 ? 'fire' : 'normal'];
+        }
+        return ['normal'];
+      };
 
-        const dx = Math.max(4, sx - tx);
-        const dy = ty - sy;
+      let shotOrder = 0;
+      readyShooters.forEach((enemy) => {
+        const weapons = pickEnemyWeapons(enemy);
+        weapons.forEach((weaponType, wIdx) => {
+          const target = aliveBlue[Math.floor(Math.random() * aliveBlue.length)];
+          const sx = enemy.root.position.x - 0.55;
+          const sy = enemy.root.position.y + 1.15 * enemy.scale;
+          const tx = target.root.position.x;
+          const ty = target.root.position.y + 1.05;
 
-        const baseAngle = ((44 + Math.random() * 14) * Math.PI) / 180;
-        const cosA = Math.cos(baseAngle);
-        const tanA = Math.tan(baseAngle);
-        const denom = 2 * cosA * cosA * (dx * tanA - dy);
+          const dx = Math.max(4, sx - tx);
+          const dy = ty - sy;
 
-        let v0 = 20;
-        if (denom > 0.5) v0 = Math.sqrt((GRAVITY * dx * dx) / denom);
-        v0 += this.windAccel * 0.45;
-        v0 = Math.max(9.5, Math.min(V_MAX * 1.05, v0));
+          const baseAngle = ((43 + Math.random() * 14) * Math.PI) / 180;
+          const cosA = Math.cos(baseAngle);
+          const tanA = Math.tan(baseAngle);
+          const denom = 2 * cosA * cosA * (dx * tanA - dy);
 
-        const finalAngle = baseAngle + (Math.random() - 0.5) * 2 * errRad;
-        const finalSpeed = v0 * (1 + (Math.random() - 0.5) * 2 * pwrJitter);
-        enemy.aimPivot.rotation.z = finalAngle;
+          let v0 = 20;
+          if (denom > 0.5) v0 = Math.sqrt((GRAVITY * dx * dx) / denom);
+          v0 += this.windAccel * 0.45;
+          v0 = Math.max(9.5, Math.min(V_MAX * 1.05, v0));
 
-        this.pendingShots.push({
-          delay: idx * 0.08 + Math.random() * 0.04,
-          team: 'red',
-          type: enemy.role === 'boss' ? 'fire' : 'normal',
-          shooter: enemy,
-          tier: 1,
-          vx: -Math.cos(finalAngle) * finalSpeed,
-          vy: Math.sin(finalAngle) * finalSpeed,
-          vz: (Math.random() - 0.5) * 0.32
+          const finalAngle = baseAngle + (Math.random() - 0.5) * 2 * errRad;
+          const finalSpeed = v0 * (1 + (Math.random() - 0.5) * 2 * pwrJitter);
+          enemy.aimPivot.rotation.z = finalAngle;
+
+          this.pendingShots.push({
+            delay: shotOrder * 0.08 + wIdx * 0.07 + Math.random() * 0.03,
+            team: 'red',
+            type: weaponType,
+            shooter: enemy,
+            tier: 1,
+            vx: -Math.cos(finalAngle) * finalSpeed,
+            vy: Math.sin(finalAngle) * finalSpeed,
+            vz: (Math.random() - 0.5) * 0.3
+          });
+          shotOrder++;
         });
       });
 
@@ -1429,8 +1517,10 @@
         cfg.type === 'normal' && tierInfo && tierInfo.explosiveArrow ? 'fire' : cfg.type;
       let mesh;
       if (cfg.type === 'thor') mesh = Models.createThorHammerMesh(1.25);
-      else if (cfg.type === 'frost') mesh = Models.createFrostShardMesh();
+      else if (cfg.type === 'frost' || cfg.type === 'enemy_frost') mesh = Models.createFrostShardMesh();
       else if (cfg.type === 'firework') mesh = Models.createFireworkMesh();
+      else if (cfg.type === 'enemy_bomb') mesh = Models.createEnemyBombMesh();
+      else if (cfg.type === 'enemy_lightning') mesh = Models.createEnemyLightningMesh();
       else mesh = Models.createArrowMesh(cfg.team, arrowVisualType, false, starSkin);
 
       mesh.position.copy(cfg.origin);
@@ -1453,8 +1543,8 @@
     }
 
     _orientProjectile(proj) {
-      if (proj.type === 'thor') {
-        proj.mesh.rotation.z -= 0.42;
+      if (proj.type === 'thor' || proj.type === 'enemy_bomb') {
+        proj.mesh.rotation.z -= 0.38;
         proj.mesh.rotation.y += 0.08;
       } else {
         const angle = Math.atan2(proj.vel.y, proj.vel.x);
@@ -1506,15 +1596,18 @@
         p.age += dt;
         p.sparkTimer += dt;
 
-        if (p.type === 'fire' && p.sparkTimer > 0.03) {
+        if ((p.type === 'fire' || p.type === 'enemy_bomb') && p.sparkTimer > 0.03) {
           p.sparkTimer = 0;
-          this.effects.spawnTrailSpark(p.pos, 0xff8c24, 0.2);
+          this.effects.spawnTrailSpark(p.pos, 0xff8c24, p.type === 'enemy_bomb' ? 0.25 : 0.2);
         } else if (p.type === 'thor' && p.sparkTimer > 0.025) {
           p.sparkTimer = 0;
           this.effects.spawnTrailSpark(p.pos, 0x5cf4ff, 0.26);
-        } else if (p.type === 'frost' && p.sparkTimer > 0.025) {
+        } else if ((p.type === 'frost' || p.type === 'enemy_frost') && p.sparkTimer > 0.025) {
           p.sparkTimer = 0;
           this.effects.spawnTrailSpark(p.pos, 0x9ef7ff, 0.24);
+        } else if (p.type === 'enemy_lightning' && p.sparkTimer > 0.022) {
+          p.sparkTimer = 0;
+          this.effects.spawnTrailSpark(p.pos, 0xd88cff, 0.25);
         } else if (p.type === 'firework' && p.sparkTimer > 0.02) {
           p.sparkTimer = 0;
           this.effects.spawnTrailSpark(p.pos, Math.random() > 0.5 ? 0xffe43b : 0xff62d4, 0.24);
@@ -1547,6 +1640,9 @@
               if (p.type === 'thor') this._triggerThorStrike(splashPt);
               else if (p.type === 'frost') this._triggerFrostBlast(splashPt);
               else if (p.type === 'firework') this._triggerFireworkBlast(splashPt);
+              else if (p.type === 'enemy_bomb') this._triggerEnemySpecialImpact(splashPt, 'enemy_bomb', null);
+              else if (p.type === 'enemy_frost') this._triggerEnemySpecialImpact(splashPt, 'enemy_frost', null);
+              else if (p.type === 'enemy_lightning') this._triggerEnemySpecialImpact(splashPt, 'enemy_lightning', null);
               else if (p.type === 'normal' && tInfo && tInfo.explosiveArrow) {
                 this._triggerExplosiveArrowBlast(splashPt, tInfo, null);
               } else if (!this.currentBiome.isDesert) this.effects.spawnWaterSplash(p.pos);
@@ -1683,7 +1779,9 @@
       else if (p.type === 'frost') this._triggerFrostBlast(hitPos);
       else if (p.type === 'firework') this._triggerFireworkBlast(hitPos);
       else if (p.type === 'fire') this._triggerFireExplosion(hitPos, p.team);
-      else if (p.type === 'normal' && tInfo && tInfo.explosiveArrow) {
+      else if (p.type === 'enemy_bomb' || p.type === 'enemy_frost' || p.type === 'enemy_lightning') {
+        this._triggerEnemySpecialImpact(hitPos, p.type, null);
+      } else if (p.type === 'normal' && tInfo && tInfo.explosiveArrow) {
         this._triggerExplosiveArrowBlast(hitPos, tInfo, null);
       } else {
         Audio.playHitWood();
@@ -1694,7 +1792,20 @@
     }
 
     _getBaseArrowDamage(team, type, tier) {
-      if (team === 'red') return type === 'fire' ? 28 : 22;
+      if (team === 'red') {
+        const lvMult = 1 + this.currentLevelIndex * 0.22;
+        const base =
+          type === 'enemy_lightning'
+            ? 40
+            : type === 'enemy_bomb'
+            ? 38
+            : type === 'fire'
+            ? 36
+            : type === 'enemy_frost'
+            ? 34
+            : 28;
+        return Math.round(base * lvMult);
+      }
       const dmgMult = 1 + (Store.data.upgrades.damage || 0) * 0.18;
       const tierInfo = ArcherTiers[tier || 1] || ArcherTiers[1];
       const base = type === 'fire' ? tierInfo.dmg * 1.25 : tierInfo.dmg;
@@ -1724,23 +1835,29 @@
         if (idx >= 0) this._removeProjectile(idx);
         return;
       }
+      if (p.type === 'enemy_bomb' || p.type === 'enemy_frost' || p.type === 'enemy_lightning') {
+        this._triggerEnemySpecialImpact(p.pos.clone(), p.type, unit);
+        if (idx >= 0) this._removeProjectile(idx);
+        return;
+      }
 
       const tierInfo = p.team === 'blue' ? ArcherTiers[p.tier || 1] || ArcherTiers[1] : null;
       const baseDmg = this._getBaseArrowDamage(p.team, p.type, p.tier);
       const hsMult = tierInfo && tierInfo.headshotMult ? tierInfo.headshotMult : 2.0;
       const isLuckyCrit = !isHeadshot && !isBalloonPop && tierInfo && tierInfo.critChance > 0 && Math.random() < tierInfo.critChance;
       const finalDmg = isBalloonPop ? baseDmg * 2.5 : isHeadshot ? baseDmg * hsMult : isLuckyCrit ? baseDmg * 1.5 : baseDmg;
+      const armorPierce = !!(isHeadshot || isBalloonPop || (tierInfo && tierInfo.pierceShield));
 
       if (isBalloonPop) {
         Audio.playBalloonPop();
         this.effects.spawnBalloonPop(p.pos);
-        this._damageUnit(unit, Math.round(finalDmg), true, 1, '🎈 爆破! -' + Math.round(finalDmg));
+        this._damageUnit(unit, Math.round(finalDmg), true, 1, '🎈 爆破! -' + Math.round(finalDmg), armorPierce);
       } else if (isLuckyCrit) {
         Audio.playHitEnemy(true);
-        this._damageUnit(unit, Math.round(finalDmg), true, p.vel.x >= 0 ? 1 : -1, '💥 暴击! -' + Math.round(finalDmg));
+        this._damageUnit(unit, Math.round(finalDmg), true, p.vel.x >= 0 ? 1 : -1, '💥 暴击! -' + Math.round(finalDmg), armorPierce);
       } else {
         Audio.playHitEnemy(isHeadshot);
-        this._damageUnit(unit, Math.round(finalDmg), isHeadshot, p.vel.x >= 0 ? 1 : -1);
+        this._damageUnit(unit, Math.round(finalDmg), isHeadshot, p.vel.x >= 0 ? 1 : -1, null, armorPierce);
       }
 
       // High-tier Archer Passive Enchantments (Lv.6 Fire, Lv.8 Frost, Lv.9 Thunder, Lv.10 Dual Fire+Thunder!)
@@ -1846,6 +1963,11 @@
         if (idx >= 0) this._removeProjectile(idx);
         return;
       }
+      if (p.type === 'enemy_bomb' || p.type === 'enemy_frost' || p.type === 'enemy_lightning') {
+        this._triggerEnemySpecialImpact(p.pos.clone(), p.type, null);
+        if (idx >= 0) this._removeProjectile(idx);
+        return;
+      }
 
       const isWood = block.type.indexOf('wood') >= 0;
       if (isWood) Audio.playHitWood();
@@ -1935,13 +2057,97 @@
       });
     }
 
+    /** Enemy Special Weapons: Siege Bomb (💣), Frost Shard (❄️), Dark Lightning Spear (⚡)! */
+    _triggerEnemySpecialImpact(center, weaponType, directUnit) {
+      const dmg = this._getBaseArrowDamage('red', weaponType, 1);
+
+      if (weaponType === 'enemy_bomb') {
+        Audio.playFireExplosion();
+        this.effects.spawnFireExplosion(center);
+        this.effects._spawnShockwave(center, 0xff4757, 3.6, 0.45);
+        this.effects.spawnPopup(new THREE.Vector3(center.x, center.y + 1.8, center.z), '💣 敌军轰炸!', 'popup-tnt');
+        this.shakeIntensity = Math.max(this.shakeIntensity, 0.72);
+
+        const radius = 3.5;
+        this.blueUnits.forEach((u) => {
+          if (!u.alive) return;
+          const dist = Math.hypot(u.root.position.x - center.x, u.root.position.y + 0.9 - center.y);
+          if (u === directUnit || dist <= radius) {
+            const d = u === directUnit ? dmg : Math.max(14, Math.round(dmg * 0.78 * (1 - (dist / radius) * 0.35)));
+            this._damageUnit(u, d, false, -1, '💣 -' + d);
+          }
+        });
+        this.blocks.forEach((blk) => {
+          if (blk.destroyed || !blk.destructible || blk.x > 0) return;
+          if (Math.hypot(blk.x - center.x, blk.y + blk.h / 2 - center.y) <= radius + 0.6) {
+            this._damageBlock(blk, 75);
+          }
+        });
+      } else if (weaponType === 'enemy_frost') {
+        Audio.playFrostFreeze();
+        this.effects.spawnFrostExplosion(center);
+        this.effects.spawnPopup(new THREE.Vector3(center.x, center.y + 1.8, center.z), '❄️ 寒冰箭袭!', 'popup-frost');
+        this.shakeIntensity = Math.max(this.shakeIntensity, 0.42);
+
+        const radius = 2.6;
+        let frozeOne = false;
+        this.blueUnits.forEach((u) => {
+          if (!u.alive) return;
+          const dist = Math.hypot(u.root.position.x - center.x, u.root.position.y + 0.9 - center.y);
+          if (u === directUnit || dist <= radius) {
+            const d = u === directUnit ? dmg : Math.max(12, Math.round(dmg * 0.65));
+            this._damageUnit(u, d, false, -1, '❄️ -' + d);
+            if (!frozeOne && u.alive && u.role === 'archer') {
+              frozeOne = true;
+              u.frozenTurns = 1;
+              if (u.iceCube) u.iceCube.visible = true;
+              this.effects.spawnPopup(
+                new THREE.Vector3(u.root.position.x, u.root.position.y + 2.5 * u.scale, u.root.position.z),
+                '🧊 被冻住!',
+                'popup-frost'
+              );
+            }
+          }
+        });
+      } else if (weaponType === 'enemy_lightning') {
+        Audio.playThorThunder();
+        this.effects.spawnThorLightning(center);
+        this.effects._spawnShockwave(center, 0xc084fc, 3.8, 0.48);
+        this.effects.spawnPopup(new THREE.Vector3(center.x, center.y + 2.2, center.z), '⚡ 敌军天雷!', 'popup-thor');
+        this.shakeIntensity = Math.max(this.shakeIntensity, 0.85);
+        this.skyFlashTimer = 0.18;
+        this.skyFlashColor = 0xeed4ff;
+
+        const radius = 3.2;
+        let stunnedOne = false;
+        this.blueUnits.forEach((u) => {
+          if (!u.alive) return;
+          const dist = Math.hypot(u.root.position.x - center.x, u.root.position.y + 0.9 - center.y);
+          if (u === directUnit || dist <= radius) {
+            const d = u === directUnit ? dmg : Math.max(14, Math.round(dmg * 0.72 * (1 - (dist / radius) * 0.3)));
+            this._damageUnit(u, d, false, -1, '⚡ -' + d);
+            if (!stunnedOne && u.alive && u.role === 'archer') {
+              stunnedOne = true;
+              u.stunTurns = 1;
+              if (u.stunStars) u.stunStars.visible = true;
+              this.effects.spawnPopup(
+                new THREE.Vector3(u.root.position.x, u.root.position.y + 2.5 * u.scale, u.root.position.z),
+                '💫 眩晕!',
+                'popup-stun'
+              );
+            }
+          }
+        });
+      }
+    }
+
     _triggerFireExplosion(center, team) {
       Audio.playFireExplosion();
       this.effects.spawnFireExplosion(center);
       this.shakeIntensity = Math.max(this.shakeIntensity, 0.58);
 
       const radius = 3.4;
-      const mult = team === 'blue' ? 1 + (Store.data.upgrades.damage || 0) * 0.18 : 0.7;
+      const mult = team === 'blue' ? 1 + (Store.data.upgrades.damage || 0) * 0.18 : 0.85 + this.currentLevelIndex * 0.18;
       const targets = team === 'blue' ? this.redUnits : this.blueUnits;
 
       targets.forEach((u) => {
@@ -2103,13 +2309,21 @@
       return bestY;
     }
 
-    _damageUnit(unit, dmg, isHeadshot, knockDir, customLabel) {
+    _damageUnit(unit, dmg, isHeadshot, knockDir, customLabel, armorPierce) {
       if (!unit.alive) return;
-      unit.hp = Math.max(0, unit.hp - dmg);
+      let effectiveDmg = dmg;
+      let blockedByArmor = false;
+      if (unit.defense && unit.defense > 0) {
+        const effDef = armorPierce ? unit.defense * 0.5 : unit.defense;
+        effectiveDmg = Math.max(8, Math.round(dmg * (1 - effDef)));
+        blockedByArmor = !armorPierce && unit.defense >= 0.22;
+      }
+
+      unit.hp = Math.max(0, unit.hp - effectiveDmg);
       unit.flashTimer = 0.22;
 
       const ratio = unit.hp / unit.maxHp;
-      unit.hpBar.group.visible = unit.hp > 0 && (unit.role === 'boss' || unit.hp < unit.maxHp);
+      unit.hpBar.group.visible = unit.hp > 0 && (unit.role === 'boss' || unit.role === 'captain' || unit.hp < unit.maxHp);
       unit.hpBar.fill.scale.x = Math.max(0.01, ratio);
       unit.hpBar.fill.position.x = -unit.hpBar.maxWidth * 0.5 * (1 - ratio);
       unit.hpBar.fillMat.color.setHex(ratio > 0.5 ? 0x4be358 : ratio > 0.25 ? 0xffc82c : 0xff4554);
@@ -2117,12 +2331,14 @@
       const headWorld = new THREE.Vector3(unit.root.position.x, unit.root.position.y + 2.0 * unit.scale, unit.root.position.z);
 
       if (customLabel) {
-        this.effects.spawnPopup(headWorld, customLabel, isHeadshot ? 'popup-headshot' : 'popup-dmg');
+        const displayLabel = effectiveDmg !== dmg ? customLabel.replace('-' + dmg, '-' + effectiveDmg) : customLabel;
+        this.effects.spawnPopup(headWorld, displayLabel, isHeadshot ? 'popup-headshot' : 'popup-dmg');
       } else if (isHeadshot) {
         this.effects.spawnHeadshotBurst(headWorld);
-        this.effects.spawnPopup(headWorld, 'HEADSHOT! ⭐ -' + dmg, 'popup-headshot');
+        this.effects.spawnPopup(headWorld, 'HEADSHOT! ⭐ -' + effectiveDmg, 'popup-headshot');
       } else {
-        this.effects.spawnPopup(headWorld, '-' + dmg, unit.team === 'red' ? 'popup-dmg' : 'popup-blue-dmg');
+        const prefix = blockedByArmor ? '🛡️ -' : '-';
+        this.effects.spawnPopup(headWorld, prefix + effectiveDmg, unit.team === 'red' ? 'popup-dmg' : 'popup-blue-dmg');
       }
 
       if (unit.hp <= 0) this._defeatUnit(unit, knockDir, isHeadshot);

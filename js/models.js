@@ -1344,6 +1344,10 @@
           ? SharedMats.wizardFrost
           : team === 'blue' && role === 'archer' && tier === 3
           ? SharedMats.gold
+          : team === 'red' && isBoss
+          ? SharedMats.fireworkPurple
+          : team === 'red' && isCaptain
+          ? SharedMats.flameArmor
           : SharedMats.bowWood;
       const bow = new THREE.Mesh(
         new THREE.TorusGeometry(0.44, 0.056, 8, 16, Math.PI * 1.15),
@@ -1409,9 +1413,9 @@
     iceCube.visible = false;
     root.add(iceCube);
 
-    const hpBar = createHealthBar(isBoss ? 2.1 : isThor || isWizard ? 1.35 : 1.05);
+    const hpBar = createHealthBar(isBoss ? 2.1 : isThor || isWizard || isCaptain ? 1.35 : 1.05);
     hpBar.group.position.set(0, (isBalloon ? 5.55 : 2.36) * scale, 0);
-    if (isBoss) hpBar.group.visible = true;
+    if (isBoss || isCaptain) hpBar.group.visible = true;
     root.add(hpBar.group);
 
     const stunStars = createStunStars();
@@ -1442,6 +1446,7 @@
       scale,
       hp: cfg.hp || defaultHp,
       maxHp: cfg.hp || defaultHp,
+      defense: cfg.defense || 0,
       alive: true,
       stunTurns: 0,
       frozenTurns: 0,
@@ -1569,6 +1574,40 @@
     return group;
   }
 
+  /** Enemy Cartoon Siege Bomb projectile (thrown by Balloons, Captains & Bosses!) */
+  function createEnemyBombMesh() {
+    const group = new THREE.Group();
+    const orb = new THREE.Mesh(new THREE.SphereGeometry(0.42, 12, 10), SharedMats.iron);
+    orb.castShadow = true;
+    const stripe = new THREE.Mesh(new THREE.TorusGeometry(0.41, 0.06, 6, 14), SharedMats.tntRed);
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.16, 8), SharedMats.gold);
+    cap.position.y = 0.42;
+    const spark = new THREE.Mesh(new THREE.OctahedronGeometry(0.2, 0), SharedMats.flameInner);
+    spark.position.set(0, 0.62, 0);
+    const trailGeo = new THREE.ConeGeometry(0.15, 3.6, 6);
+    trailGeo.rotateZ(-Math.PI / 2);
+    const trail = new THREE.Mesh(trailGeo, SharedMats.arrowTrailFire);
+    trail.position.x = -2.1;
+    group.add(orb, stripe, cap, spark, trail);
+    return group;
+  }
+
+  /** Enemy Dark Lightning Spear projectile (fired by Bosses & Volcano Elites!) */
+  function createEnemyLightningMesh() {
+    const group = new THREE.Group();
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.055, 1.85, 8), SharedMats.fireworkPurple);
+    shaft.rotation.z = -Math.PI / 2;
+    const tip = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), SharedMats.celestialGlow);
+    tip.scale.set(1.8, 0.75, 0.75);
+    tip.position.x = 0.96;
+    const trailGeo = new THREE.ConeGeometry(0.15, 4.2, 6);
+    trailGeo.rotateZ(-Math.PI / 2);
+    const trail = new THREE.Mesh(trailGeo, SharedMats.arrowTrailFirework);
+    trail.position.x = -2.5;
+    group.add(shaft, tip, trail);
+    return group;
+  }
+
   global.QiuqiuModels = {
     SharedMats,
     createSkyDome,
@@ -1594,6 +1633,8 @@
     createThorHammerMesh,
     createFrostShardMesh,
     createFireworkMesh,
+    createEnemyBombMesh,
+    createEnemyLightningMesh,
     createArrowMesh
   };
 })(window);
