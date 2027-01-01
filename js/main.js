@@ -554,7 +554,7 @@
           titleEl.textContent = res.isFinalLevel ? '球球通关啦！全岛城堡之王！' : '大获全胜！';
           titleEl.className = 'modal-title title-win';
           subEl.textContent = res.isFinalLevel
-            ? '太厉害了球球！你征服了四大世界全部 10 座堡垒！'
+            ? '太厉害了球球！你征服了八大奇幻世界全部 30 座堡垒！'
             : '第 ' + res.level.id + ' 关「' + res.level.name + '」挑战成功！';
           rewardEl.style.display = 'inline-flex';
           rewardEl.textContent = '⭐ 本关战利品 +' + res.totalPointsEarned + ' 积分';
@@ -793,7 +793,16 @@
       Audio.playUiClick();
       const grid = document.getElementById('level-grid');
       grid.innerHTML = '';
-      const biomeIcons = { meadow: '🏝️海岛', desert: '🏜️沙漠', snow: '❄️雪原', volcano: '🌋火山' };
+      const biomeIcons = {
+        meadow: '🏝️海岛',
+        desert: '🏜️沙漠',
+        snow: '❄️雪原',
+        volcano: '🌋火山',
+        sakura: '🌸樱花',
+        jungle: '🌴丛林',
+        starlight: '🌌星夜',
+        skyisland: '☁️云端'
+      };
 
       global.QiuqiuLevels.forEach(function (lvl, idx) {
         const btn = document.createElement('button');

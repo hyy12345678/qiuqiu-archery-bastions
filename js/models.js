@@ -159,12 +159,16 @@
     SharedMats[k].userData.shared = true;
   });
 
-  /** Per-biome lush sky gradient definitions */
+  /** Per-biome lush sky gradient definitions (8 worlds across 30 levels!) */
   const SKY_PALETTES = {
     meadow: ['#1f8eff', '#5ecbff', '#c8f4ff'],
     desert: ['#2ca7f2', '#7ad8ff', '#ffebb8'],
     snow: ['#2c7ce0', '#7cc7ff', '#e4f5ff'],
-    volcano: ['#4a2559', '#c94c57', '#ffba75']
+    volcano: ['#4a2559', '#c94c57', '#ffba75'],
+    sakura: ['#4daeff', '#f5a8d2', '#ffe6f2'],
+    jungle: ['#169e9e', '#52deb8', '#d2ffe6'],
+    starlight: ['#13184a', '#353e99', '#7f78d2'],
+    skyisland: ['#2496ff', '#8cd9ff', '#fff9d6']
   };
 
   /** Build large gradient sky dome sphere */
@@ -185,14 +189,28 @@
     SharedMats.grass.color.setHex(biome.grass);
     SharedMats.grassLip.color.setHex(biome.grass).multiplyScalar(0.84);
     SharedMats.cliff.color.setHex(biome.cliff);
-    SharedMats.ocean.color.setHex(biome.isDesert ? 0xf3c567 : biome.isSnow ? 0x1f7ad1 : biomeKey === 'volcano' ? 0x30223d : 0x2b95f5);
+    SharedMats.ocean.color.setHex(
+      biome.isDesert
+        ? 0xf3c567
+        : biome.isSnow
+        ? 0x1f7ad1
+        : biome.ocean || (biomeKey === 'volcano' ? 0x30223d : 0x2b95f5)
+    );
     SharedMats.ocean.roughness = biome.isDesert ? 0.88 : 0.28;
     SharedMats.distantMountain.color.setHex(biome.mountain);
     SharedMats.distantHill.color.setHex(biome.hill);
     SharedMats.sunCore.color.setHex(biome.sun);
     SharedMats.sunHalo.color.setHex(biome.sun);
     SharedMats.foam.opacity = biome.isDesert ? 0.0 : 0.78;
-    SharedMats.cloudHorizon.color.setHex(biomeKey === 'volcano' ? 0xffcfb3 : 0xf7fbff);
+    SharedMats.cloudHorizon.color.setHex(
+      biomeKey === 'volcano'
+        ? 0xffcfb3
+        : biomeKey === 'sakura'
+        ? 0xffe4f1
+        : biomeKey === 'starlight'
+        ? 0x9aa4e8
+        : 0xf7fbff
+    );
 
     if (skyDome && skyDome.material && Tex) {
       const stops = SKY_PALETTES[biomeKey] || SKY_PALETTES.meadow;

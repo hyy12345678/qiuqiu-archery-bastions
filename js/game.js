@@ -406,7 +406,7 @@
       });
 
       const lvIdx = this.currentLevelIndex;
-      const redBlockHpMult = 1.25 + lvIdx * 0.08;
+      const redBlockHpMult = lvIdx <= 9 ? 1.25 + lvIdx * 0.08 : 1.97 + (lvIdx - 9) * 0.04;
 
       built.blocks.forEach((bCfg) => {
         const cfg = Object.assign({}, bCfg);
@@ -437,15 +437,15 @@
       // Build Blue Units from persistent merge roster + level heroes!
       this._rebuildBlueUnits(-1, 0);
 
-      // Build Red Units with balanced kid-friendly HP & light Armor Defense scaling across Lv.1 ~ Lv.10!
-      const redHpMult = 1.15 + lvIdx * 0.14;
-      const baseRedDef = 0.03 + lvIdx * 0.015;
+      // Build Red Units with balanced kid-friendly HP & light Armor Defense scaling across ALL 30 levels!
+      const redHpMult = lvIdx <= 9 ? 1.15 + lvIdx * 0.14 : 2.41 + (lvIdx - 9) * 0.085;
+      const baseRedDef = Math.min(0.2, 0.03 + lvIdx * 0.012);
       built.redUnits.forEach((uCfg) => {
         const roleDefBonus =
           uCfg.role === 'boss' ? 0.08 : uCfg.role === 'shield' ? 0.06 : uCfg.role === 'captain' ? 0.04 : 0;
         const scaledCfg = Object.assign({}, uCfg, {
           hp: Math.round((uCfg.hp || 65) * redHpMult),
-          defense: Math.min(0.25, baseRedDef + roleDefBonus)
+          defense: Math.min(0.28, baseRedDef + roleDefBonus)
         });
         const u = Models.createUnit(scaledCfg, 'red');
         this.levelGroup.add(u.root);
@@ -1439,13 +1439,13 @@
 
       const pickEnemyWeapons = (enemy) => {
         if (enemy.role === 'boss') {
-          if (biome === 'snow') return ['enemy_frost', 'enemy_bomb'];
-          if (biome === 'volcano') return ['enemy_bomb', 'enemy_lightning'];
-          return ['fire', 'enemy_lightning'];
+          if (biome === 'snow' || biome === 'starlight') return ['enemy_frost', 'enemy_lightning'];
+          if (biome === 'volcano' || biome === 'skyisland') return ['enemy_bomb', 'enemy_lightning'];
+          return ['fire', 'enemy_bomb'];
         }
         if (enemy.role === 'captain') {
           if (biome === 'snow') return ['enemy_frost'];
-          if (biome === 'volcano') return ['enemy_lightning'];
+          if (biome === 'volcano' || biome === 'starlight') return ['enemy_lightning'];
           return ['enemy_bomb'];
         }
         if (enemy.role === 'balloon') {
@@ -1453,13 +1453,13 @@
         }
         // Regular Red Archers & Shield Bearers keep fun elemental weapons without overwhelming damage!
         const r = Math.random();
-        if (biome === 'volcano') {
+        if (biome === 'volcano' || biome === 'skyisland') {
           return [r < 0.28 ? 'enemy_lightning' : r < 0.58 ? 'fire' : 'normal'];
         }
-        if (biome === 'snow') {
+        if (biome === 'snow' || biome === 'starlight') {
           return [r < 0.34 ? 'enemy_frost' : r < 0.55 ? 'fire' : 'normal'];
         }
-        if (lvIdx >= 3) {
+        if (biome === 'sakura' || biome === 'jungle' || lvIdx >= 3) {
           return [r < 0.35 ? 'fire' : 'normal'];
         }
         if (lvIdx >= 1) {
@@ -1795,7 +1795,8 @@
 
     _getBaseArrowDamage(team, type, tier) {
       if (team === 'red') {
-        const lvMult = 1 + this.currentLevelIndex * 0.09;
+        const idx = this.currentLevelIndex;
+        const lvMult = idx <= 9 ? 1 + idx * 0.09 : 1.81 + (idx - 9) * 0.045;
         const base =
           type === 'enemy_lightning'
             ? 22
@@ -2149,7 +2150,10 @@
       this.shakeIntensity = Math.max(this.shakeIntensity, 0.58);
 
       const radius = 3.4;
-      const mult = team === 'blue' ? 1 + (Store.data.upgrades.damage || 0) * 0.18 : 0.48 + this.currentLevelIndex * 0.06;
+      const mult =
+        team === 'blue'
+          ? 1 + (Store.data.upgrades.damage || 0) * 0.18
+          : Math.min(1.55, 0.48 + this.currentLevelIndex * 0.045);
       const targets = team === 'blue' ? this.redUnits : this.blueUnits;
 
       targets.forEach((u) => {
