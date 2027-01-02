@@ -32,7 +32,7 @@
       // States: 'TITLE' | 'PREP' | 'PLAYER_AIM' | 'PLAYER_FIRING' | 'ENEMY_THINKING' | 'ENEMY_FIRING' | 'VICTORY' | 'DEFEAT'
       this.state = 'TITLE';
       this.selectedSkill = 'normal';
-      this.cooldowns = { fire: 0, thor: 0, frost: 0, firework: 0 };
+      this.cooldowns = { fire: 0, cannon: 0, thor: 0, meteor: 0, frost: 0, dragon: 0, firework: 0 };
       this.levelPointsEarned = 0;
       this.volleyKills = 0;
       this.windAccel = 0;
@@ -453,7 +453,7 @@
       });
 
       this.selectedSkill = 'normal';
-      this.cooldowns = { fire: 0, thor: 0, frost: 0, firework: 0 };
+      this.cooldowns = { fire: 0, cannon: 0, thor: 0, meteor: 0, frost: 0, dragon: 0, firework: 0 };
       this.levelPointsEarned = 0;
       this.turnTimer = 0;
       this.scoutingEnemy = false;
@@ -582,7 +582,7 @@
         }
       } else if (res.kind === 'consumable') {
         if (itemId === 'refresh_skills') {
-          this.cooldowns = { fire: 0, thor: 0, frost: 0, firework: 0 };
+          this.cooldowns = { fire: 0, cannon: 0, thor: 0, meteor: 0, frost: 0, dragon: 0, firework: 0 };
           Audio.playMerge(3);
         } else if (itemId === 'heal_army') {
           this.blueUnits.forEach((u) => {
@@ -692,8 +692,12 @@
     selectSkill(skill) {
       Audio.unlock();
       if (this.state !== 'PLAYER_AIM') return;
+      const lvlId = this.currentLevelData ? this.currentLevelData.id : 1;
 
       if (skill === 'fire' && this.cooldowns.fire > 0) return;
+      if (skill === 'cannon' && this.cooldowns.cannon > 0) return;
+      if (skill === 'meteor' && (lvlId < 3 || this.cooldowns.meteor > 0)) return;
+      if (skill === 'dragon' && (lvlId < 5 || this.cooldowns.dragon > 0)) return;
       if (skill === 'thor') {
         if (!this.currentLevelData.thorUnlocked || !this._getAliveHero('thor') || this.cooldowns.thor > 0) return;
       }
@@ -1180,6 +1184,12 @@
             ? 0x5cf4ff
             : this.selectedSkill === 'frost'
             ? 0x9ef7ff
+            : this.selectedSkill === 'cannon'
+            ? 0xffcf56
+            : this.selectedSkill === 'meteor'
+            ? 0xff5e2b
+            : this.selectedSkill === 'dragon'
+            ? 0xffe85c
             : this.selectedSkill === 'fire'
             ? 0xffb347
             : this.selectedSkill === 'firework'
@@ -1280,6 +1290,33 @@
         return;
       }
 
+      if (skill === 'cannon' || skill === 'meteor' || skill === 'dragon') {
+        const shooters = this._getAliveBlueArchers();
+        const lead = shooters[0] || this.blueUnits.find((u) => u.alive);
+        if (!lead) return;
+        this.state = 'PLAYER_FIRING';
+        this.turnTimer = 0;
+        this.cooldowns[skill] = skill === 'cannon' ? 2 : 3;
+        this.selectedSkill = 'normal';
+        this._updateHeroHighlights();
+
+        lead.recoilTimer = 0.35;
+        const speedBoost = skill === 'dragon' ? 1.12 : 1.0;
+        this._spawnProjectile({
+          team: 'blue',
+          type: skill,
+          origin: new THREE.Vector3(lead.root.position.x + 0.65, lead.root.position.y + 1.35 * lead.scale, 0),
+          vx: Math.cos(this.aimAngle) * speed * speedBoost,
+          vy: Math.sin(this.aimAngle) * speed * speedBoost,
+          vz: 0,
+          shooter: lead,
+          tier: 10
+        });
+        Audio.playVolleyRelease(1, skill === 'dragon' ? 'thor' : 'firework');
+        this._notifyUI();
+        return;
+      }
+
       if (skill === 'firework') {
         const shooters = this._getAliveBlueArchers();
         const lead = shooters[0] || this.blueUnits.find((u) => u.alive);
@@ -1355,7 +1392,7 @@
       this.turnTimer = 0;
 
       if (skill === 'fire') {
-        this.cooldowns.fire = 2;
+        this.cooldowns.fire = 1;
         this.selectedSkill = 'normal';
       }
 
@@ -1521,6 +1558,9 @@
       if (cfg.type === 'thor') mesh = Models.createThorHammerMesh(1.25);
       else if (cfg.type === 'frost' || cfg.type === 'enemy_frost') mesh = Models.createFrostShardMesh();
       else if (cfg.type === 'firework') mesh = Models.createFireworkMesh();
+      else if (cfg.type === 'cannon') mesh = Models.createCannonballMesh();
+      else if (cfg.type === 'meteor' || cfg.type === 'meteor_sky') mesh = Models.createMeteorMesh(cfg.type === 'meteor_sky' ? 1.15 : 0.95);
+      else if (cfg.type === 'dragon') mesh = Models.createDragonLanceMesh();
       else if (cfg.type === 'enemy_bomb') mesh = Models.createEnemyBombMesh();
       else if (cfg.type === 'enemy_lightning') mesh = Models.createEnemyLightningMesh();
       else mesh = Models.createArrowMesh(cfg.team, arrowVisualType, false, starSkin);
@@ -1538,15 +1578,16 @@
         vel: new THREE.Vector3(cfg.vx, cfg.vy, cfg.vz || 0),
         age: 0,
         alive: true,
-        sparkTimer: 0
+        sparkTimer: 0,
+        hitSet: cfg.type === 'dragon' ? new Set() : null
       };
       this._orientProjectile(proj);
       this.projectiles.push(proj);
     }
 
     _orientProjectile(proj) {
-      if (proj.type === 'thor' || proj.type === 'enemy_bomb') {
-        proj.mesh.rotation.z -= 0.38;
+      if (proj.type === 'thor' || proj.type === 'enemy_bomb' || proj.type === 'cannon' || proj.type === 'meteor' || proj.type === 'meteor_sky') {
+        proj.mesh.rotation.z -= 0.36;
         proj.mesh.rotation.y += 0.08;
       } else {
         const angle = Math.atan2(proj.vel.y, proj.vel.x);
@@ -1598,9 +1639,15 @@
         p.age += dt;
         p.sparkTimer += dt;
 
-        if ((p.type === 'fire' || p.type === 'enemy_bomb') && p.sparkTimer > 0.03) {
+        if ((p.type === 'fire' || p.type === 'enemy_bomb' || p.type === 'cannon') && p.sparkTimer > 0.03) {
           p.sparkTimer = 0;
-          this.effects.spawnTrailSpark(p.pos, 0xff8c24, p.type === 'enemy_bomb' ? 0.25 : 0.2);
+          this.effects.spawnTrailSpark(p.pos, p.type === 'cannon' ? 0xffcf56 : 0xff8c24, p.type === 'fire' ? 0.2 : 0.26);
+        } else if ((p.type === 'meteor' || p.type === 'meteor_sky') && p.sparkTimer > 0.02) {
+          p.sparkTimer = 0;
+          this.effects.spawnTrailSpark(p.pos, Math.random() > 0.4 ? 0xff5a1f : 0xffe44d, 0.32);
+        } else if (p.type === 'dragon' && p.sparkTimer > 0.02) {
+          p.sparkTimer = 0;
+          this.effects.spawnTrailSpark(p.pos, Math.random() > 0.4 ? 0xffe85c : 0x5cf4ff, 0.28);
         } else if (p.type === 'thor' && p.sparkTimer > 0.025) {
           p.sparkTimer = 0;
           this.effects.spawnTrailSpark(p.pos, 0x5cf4ff, 0.26);
@@ -1642,6 +1689,10 @@
               if (p.type === 'thor') this._triggerThorStrike(splashPt);
               else if (p.type === 'frost') this._triggerFrostBlast(splashPt);
               else if (p.type === 'firework') this._triggerFireworkBlast(splashPt);
+              else if (p.type === 'cannon') this._triggerCannonBlast(splashPt);
+              else if (p.type === 'meteor') this._triggerMeteorShower(splashPt);
+              else if (p.type === 'meteor_sky') this._triggerSingleMeteorImpact(splashPt);
+              else if (p.type === 'dragon') this.effects.spawnDragonPierce(splashPt);
               else if (p.type === 'enemy_bomb') this._triggerEnemySpecialImpact(splashPt, 'enemy_bomb', null);
               else if (p.type === 'enemy_frost') this._triggerEnemySpecialImpact(splashPt, 'enemy_frost', null);
               else if (p.type === 'enemy_lightning') this._triggerEnemySpecialImpact(splashPt, 'enemy_lightning', null);
@@ -1672,9 +1723,16 @@
         if (dist <= (p.type === 'normal' ? 0.85 : 1.15)) {
           const idx = this.projectiles.indexOf(p);
           this._explodeTnt(b);
+          if (p.type === 'dragon') {
+            this.effects.spawnDragonPierce(p.pos.clone());
+            continue; // Dragon Lance pierces right through TNT and keeps flying!
+          }
           if (p.type === 'thor') this._triggerThorStrike(p.pos.clone());
           else if (p.type === 'frost') this._triggerFrostBlast(p.pos.clone());
           else if (p.type === 'firework') this._triggerFireworkBlast(p.pos.clone());
+          else if (p.type === 'cannon') this._triggerCannonBlast(p.pos.clone());
+          else if (p.type === 'meteor') this._triggerMeteorShower(p.pos.clone());
+          else if (p.type === 'meteor_sky') this._triggerSingleMeteorImpact(p.pos.clone());
           if (idx >= 0) this._removeProjectile(idx);
           return true;
         }
@@ -1683,6 +1741,7 @@
       for (let i = 0; i < targets.length; i++) {
         const u = targets[i];
         if (!u.alive) continue;
+        if (p.hitSet && p.hitSet.has(u)) continue;
         const ux = u.root.position.x;
         const uy = u.root.position.y;
         const sc = u.scale;
@@ -1690,6 +1749,11 @@
         if (u.role === 'balloon') {
           const distBalloon = Math.hypot(p.pos.x - ux, p.pos.y - (uy + 3.55 * sc));
           if (distBalloon <= 1.55 * sc) {
+            if (p.type === 'dragon') {
+              p.hitSet.add(u);
+              this._handleDragonPierceUnit(p, u, true, true);
+              continue;
+            }
             this._handleUnitHit(p, u, true, true);
             return true;
           }
@@ -1697,8 +1761,13 @@
 
         const headY = uy + 1.54 * sc;
         const distHead = Math.hypot(p.pos.x - ux, p.pos.y - headY);
-        const headRadius = (p.type === 'normal' || p.type === 'fire' ? 0.5 : 0.72) * sc;
+        const headRadius = (p.type === 'normal' || p.type === 'fire' ? 0.5 : 0.78) * sc;
         if (distHead <= headRadius) {
+          if (p.type === 'dragon') {
+            p.hitSet.add(u);
+            this._handleDragonPierceUnit(p, u, true, false);
+            continue;
+          }
           this._handleUnitHit(p, u, true, false);
           return true;
         }
@@ -1706,7 +1775,12 @@
         const dx = Math.abs(p.pos.x - ux);
         const minY = uy + 0.12;
         const maxY = uy + 1.24 * sc;
-        if (dx <= (p.type === 'normal' || p.type === 'fire' ? 0.5 : 0.72) * sc && p.pos.y >= minY && p.pos.y <= maxY) {
+        if (dx <= (p.type === 'normal' || p.type === 'fire' ? 0.5 : 0.78) * sc && p.pos.y >= minY && p.pos.y <= maxY) {
+          if (p.type === 'dragon') {
+            p.hitSet.add(u);
+            this._handleDragonPierceUnit(p, u, false, false);
+            continue;
+          }
           const shooterTier = p.team === 'blue' ? ArcherTiers[p.tier || 1] || ArcherTiers[1] : null;
           if (
             u.role === 'shield' &&
@@ -1743,6 +1817,14 @@
             p.pos.z >= blk.minZ - 0.25 &&
             p.pos.z <= blk.maxZ + 0.25
           ) {
+            if (p.type === 'dragon' && blk.destructible) {
+              if (!p.hitSet.has(blk)) {
+                p.hitSet.add(blk);
+                this.effects.spawnDragonPierce(p.pos.clone());
+                this._damageBlock(blk, 260 * this._getSkillMult());
+              }
+              continue; // Dragon Lance blasts straight through wooden walls!
+            }
             this._handleBlockHit(p, blk);
             return true;
           }
@@ -1780,7 +1862,13 @@
       if (p.type === 'thor') this._triggerThorStrike(hitPos);
       else if (p.type === 'frost') this._triggerFrostBlast(hitPos);
       else if (p.type === 'firework') this._triggerFireworkBlast(hitPos);
-      else if (p.type === 'fire') this._triggerFireExplosion(hitPos, p.team);
+      else if (p.type === 'cannon') this._triggerCannonBlast(hitPos);
+      else if (p.type === 'meteor') this._triggerMeteorShower(hitPos);
+      else if (p.type === 'meteor_sky') this._triggerSingleMeteorImpact(hitPos);
+      else if (p.type === 'dragon') {
+        Audio.playThorThunder();
+        this.effects.spawnDragonPierce(hitPos);
+      } else if (p.type === 'fire') this._triggerFireExplosion(hitPos, p.team);
       else if (p.type === 'enemy_bomb' || p.type === 'enemy_frost' || p.type === 'enemy_lightning') {
         this._triggerEnemySpecialImpact(hitPos, p.type, null);
       } else if (p.type === 'normal' && tInfo && tInfo.explosiveArrow) {
@@ -1809,15 +1897,15 @@
             : 16;
         return Math.round(base * lvMult);
       }
-      const dmgMult = 1 + (Store.data.upgrades.damage || 0) * 0.18;
+      const dmgMult = 1 + (Store.data.upgrades.damage || 0) * 0.22;
       const tierInfo = ArcherTiers[tier || 1] || ArcherTiers[1];
-      const base = type === 'fire' ? tierInfo.dmg * 1.25 : tierInfo.dmg;
+      const base = (type === 'fire' ? tierInfo.dmg * 1.45 : tierInfo.dmg) * 1.3;
       return Math.round(base * dmgMult);
     }
 
     _getSkillMult() {
-      const dmgMult = 1 + (Store.data.upgrades.damage || 0) * 0.14;
-      const skillMult = 1 + (Store.data.upgrades.skillPower || 0) * 0.18;
+      const dmgMult = 1 + (Store.data.upgrades.damage || 0) * 0.18;
+      const skillMult = 1 + (Store.data.upgrades.skillPower || 0) * 0.22;
       return dmgMult * skillMult;
     }
 
@@ -1835,6 +1923,21 @@
       }
       if (p.type === 'firework') {
         this._triggerFireworkBlast(p.pos.clone());
+        if (idx >= 0) this._removeProjectile(idx);
+        return;
+      }
+      if (p.type === 'cannon') {
+        this._triggerCannonBlast(p.pos.clone());
+        if (idx >= 0) this._removeProjectile(idx);
+        return;
+      }
+      if (p.type === 'meteor') {
+        this._triggerMeteorShower(p.pos.clone());
+        if (idx >= 0) this._removeProjectile(idx);
+        return;
+      }
+      if (p.type === 'meteor_sky') {
+        this._triggerSingleMeteorImpact(p.pos.clone());
         if (idx >= 0) this._removeProjectile(idx);
         return;
       }
@@ -1963,6 +2066,27 @@
       }
       if (p.type === 'firework') {
         this._triggerFireworkBlast(p.pos.clone());
+        if (idx >= 0) this._removeProjectile(idx);
+        return;
+      }
+      if (p.type === 'cannon') {
+        this._triggerCannonBlast(p.pos.clone());
+        if (idx >= 0) this._removeProjectile(idx);
+        return;
+      }
+      if (p.type === 'meteor') {
+        this._triggerMeteorShower(p.pos.clone());
+        if (idx >= 0) this._removeProjectile(idx);
+        return;
+      }
+      if (p.type === 'meteor_sky') {
+        this._triggerSingleMeteorImpact(p.pos.clone());
+        if (idx >= 0) this._removeProjectile(idx);
+        return;
+      }
+      if (p.type === 'dragon') {
+        Audio.playThorThunder();
+        this.effects.spawnDragonPierce(p.pos.clone());
         if (idx >= 0) this._removeProjectile(idx);
         return;
       }
@@ -2144,31 +2268,125 @@
       }
     }
 
+    /** 💣 Blue Heavy Siege Cannonball: huge armor-piercing blast & wall demolition! */
+    _triggerCannonBlast(impactPos) {
+      Audio.playTntExplosion();
+      this.effects.spawnTntExplosion(impactPos);
+      this.effects.spawnPopup(new THREE.Vector3(impactPos.x, impactPos.y + 2.8, impactPos.z), '💣 攻城巨炮轰击！', 'popup-tnt');
+      this.shakeIntensity = Math.max(this.shakeIntensity, 1.05);
+
+      const mult = this._getSkillMult();
+      const radius = 4.6 + (Store.data.upgrades.skillPower || 0) * 0.3;
+
+      this.redUnits.forEach((u) => {
+        if (!u.alive) return;
+        const dist = Math.hypot(u.root.position.x - impactPos.x, u.root.position.y + 0.9 - impactPos.y);
+        if (dist <= radius) {
+          const dmg = Math.round(165 * mult * (1 - (dist / radius) * 0.3));
+          this._damageUnit(u, dmg, false, u.root.position.x >= impactPos.x ? 1 : -1, '💣 -' + dmg, true);
+        }
+      });
+
+      this.blocks.forEach((blk) => {
+        if (blk.destroyed || !blk.destructible) return;
+        if (Math.hypot(blk.x - impactPos.x, blk.y + blk.h / 2 - impactPos.y) <= radius + Math.max(blk.w, blk.h) * 0.5) {
+          this._damageBlock(blk, 280 * mult);
+        }
+      });
+      this._igniteNearbyTnt(impactPos, radius);
+    }
+
+    /** ☄️ Blue Meteor Shower: initial crater blast + spawns 2 extra sky meteors streaking down! */
+    _triggerMeteorShower(impactPos) {
+      this._triggerSingleMeteorImpact(impactPos);
+      this.effects.spawnPopup(new THREE.Vector3(impactPos.x, impactPos.y + 3.4, impactPos.z), '☄️ 陨石天降！', 'popup-tnt');
+      this.skyFlashTimer = 0.25;
+      this.skyFlashColor = 0xffc699;
+
+      // Spawn 2 blazing sky meteors flanking the target point!
+      [-2.6, 2.6].forEach((ox, idx) => {
+        this._spawnProjectile({
+          team: 'blue',
+          type: 'meteor_sky',
+          origin: new THREE.Vector3(impactPos.x + ox - 5.5, impactPos.y + 18 + idx * 4.5, 0),
+          vx: 11.5,
+          vy: -24.5,
+          vz: 0,
+          shooter: null,
+          tier: 10
+        });
+      });
+    }
+
+    _triggerSingleMeteorImpact(impactPos) {
+      Audio.playTntExplosion();
+      this.effects.spawnMeteorStrike(impactPos);
+      this.shakeIntensity = Math.max(this.shakeIntensity, 0.95);
+
+      const mult = this._getSkillMult();
+      const radius = 4.5 + (Store.data.upgrades.skillPower || 0) * 0.35;
+
+      this.redUnits.forEach((u) => {
+        if (!u.alive) return;
+        const dist = Math.hypot(u.root.position.x - impactPos.x, u.root.position.y + 0.9 - impactPos.y);
+        if (dist <= radius) {
+          const dmg = Math.round(120 * mult * (1 - (dist / radius) * 0.3));
+          this._damageUnit(u, dmg, false, u.root.position.x >= impactPos.x ? 1 : -1, '☄️ -' + dmg, true);
+        }
+      });
+
+      this.blocks.forEach((blk) => {
+        if (blk.destroyed || !blk.destructible) return;
+        if (Math.hypot(blk.x - impactPos.x, blk.y + blk.h / 2 - impactPos.y) <= radius + Math.max(blk.w, blk.h) * 0.5) {
+          this._damageBlock(blk, 220 * mult);
+        }
+      });
+      this._igniteNearbyTnt(impactPos, radius);
+    }
+
+    /** 🐉 Blue Dragon Lance: slices straight through enemies, balloons & shields with massive piercing damage! */
+    _handleDragonPierceUnit(p, unit, isHeadshot, isBalloonPop) {
+      const mult = this._getSkillMult();
+      const dmg = Math.round((isBalloonPop ? 320 : isHeadshot ? 265 : 185) * mult);
+      Audio.playHitEnemy(true);
+      this.effects.spawnDragonPierce(p.pos.clone());
+      this.shakeIntensity = Math.max(this.shakeIntensity, 0.65);
+      this._damageUnit(
+        unit,
+        dmg,
+        true,
+        1,
+        (isHeadshot || isBalloonPop ? '🐉 神龙爆穿! -' : '🐉 贯通! -') + dmg,
+        true
+      );
+    }
+
     _triggerFireExplosion(center, team) {
       Audio.playFireExplosion();
       this.effects.spawnFireExplosion(center);
       this.shakeIntensity = Math.max(this.shakeIntensity, 0.58);
 
-      const radius = 3.4;
+      const radius = team === 'blue' ? 3.8 : 3.4;
       const mult =
         team === 'blue'
-          ? 1 + (Store.data.upgrades.damage || 0) * 0.18
+          ? 1 + (Store.data.upgrades.damage || 0) * 0.22
           : Math.min(1.55, 0.48 + this.currentLevelIndex * 0.045);
       const targets = team === 'blue' ? this.redUnits : this.blueUnits;
+      const baseFireBlast = team === 'blue' ? 58 : 26;
 
       targets.forEach((u) => {
         if (!u.alive) return;
         const dist = Math.hypot(u.root.position.x - center.x, u.root.position.y + 0.9 - center.y);
         if (dist <= radius) {
-          const dmg = Math.round(28 * mult * (1 - (dist / radius) * 0.45));
-          this._damageUnit(u, dmg, false, team === 'blue' ? 1 : -1, '🔥 -' + dmg);
+          const dmg = Math.round(baseFireBlast * mult * (1 - (dist / radius) * 0.4));
+          this._damageUnit(u, dmg, false, team === 'blue' ? 1 : -1, '🔥 -' + dmg, team === 'blue');
         }
       });
 
       this.blocks.forEach((blk) => {
         if (blk.destroyed || !blk.destructible) return;
         if (Math.hypot(blk.x - center.x, blk.y + blk.h / 2 - center.y) <= radius + Math.max(blk.w, blk.h) * 0.5) {
-          this._damageBlock(blk, 60 * mult);
+          this._damageBlock(blk, (team === 'blue' ? 95 : 55) * mult);
         }
       });
       this._igniteNearbyTnt(center, radius);
@@ -2184,14 +2402,14 @@
       this.skyFlashColor = 0xd9fbff;
 
       const mult = this._getSkillMult();
-      const radius = 5.4 + (Store.data.upgrades.skillPower || 0) * 0.35;
+      const radius = 5.6 + (Store.data.upgrades.skillPower || 0) * 0.35;
 
       this.redUnits.forEach((u) => {
         if (!u.alive) return;
         const dist = Math.hypot(u.root.position.x - impactPos.x, u.root.position.y + 0.9 - impactPos.y);
         if (dist <= radius) {
-          const dmg = Math.round(70 * mult * (1 - (dist / radius) * 0.35));
-          this._damageUnit(u, dmg, false, u.root.position.x >= impactPos.x ? 1 : -1, '⚡ -' + dmg);
+          const dmg = Math.round(135 * mult * (1 - (dist / radius) * 0.3));
+          this._damageUnit(u, dmg, false, u.root.position.x >= impactPos.x ? 1 : -1, '⚡ -' + dmg, true);
           if (u.alive) {
             u.stunTurns = 1;
             u.stunStars.visible = true;
@@ -2203,7 +2421,7 @@
       this.blocks.forEach((blk) => {
         if (blk.destroyed || !blk.destructible) return;
         if (Math.hypot(blk.x - impactPos.x, blk.y + blk.h / 2 - impactPos.y) <= radius + Math.max(blk.w, blk.h) * 0.5) {
-          this._damageBlock(blk, 145 * mult);
+          this._damageBlock(blk, 195 * mult);
         }
       });
       this._igniteNearbyTnt(impactPos, radius);
@@ -2222,16 +2440,16 @@
       this.skyFlashColor = 0xc8fbff;
 
       const mult = this._getSkillMult();
-      const radius = 5.6 + (Store.data.upgrades.skillPower || 0) * 0.35;
+      const radius = 5.8 + (Store.data.upgrades.skillPower || 0) * 0.35;
 
       this.redUnits.forEach((u) => {
         if (!u.alive) return;
         const dist = Math.hypot(u.root.position.x - impactPos.x, u.root.position.y + 0.9 - impactPos.y);
         if (dist <= radius) {
-          const dmg = Math.round(52 * mult * (1 - (dist / radius) * 0.3));
-          this._damageUnit(u, dmg, false, 1, '❄️ -' + dmg);
+          const dmg = Math.round(95 * mult * (1 - (dist / radius) * 0.28));
+          this._damageUnit(u, dmg, false, 1, '❄️ -' + dmg, true);
           if (u.alive) {
-            u.frozenTurns = 1;
+            u.frozenTurns = u.role === 'boss' ? 1 : 2;
             if (u.iceCube) u.iceCube.visible = true;
             this.effects.spawnPopup(new THREE.Vector3(u.root.position.x, u.root.position.y + 2.5 * u.scale, u.root.position.z), '🧊 冰冻!', 'popup-frost');
           }
@@ -2241,7 +2459,7 @@
       this.blocks.forEach((blk) => {
         if (blk.destroyed || !blk.destructible) return;
         if (Math.hypot(blk.x - impactPos.x, blk.y + blk.h / 2 - impactPos.y) <= radius) {
-          this._damageBlock(blk, 65 * mult);
+          this._damageBlock(blk, 95 * mult);
         }
       });
     }
@@ -2256,21 +2474,21 @@
       this.skyFlashColor = 0xffe5fa;
 
       const mult = this._getSkillMult();
-      const radius = 6.2 + (Store.data.upgrades.skillPower || 0) * 0.4;
+      const radius = 6.8 + (Store.data.upgrades.skillPower || 0) * 0.4;
 
       this.redUnits.forEach((u) => {
         if (!u.alive) return;
         const dist = Math.hypot(u.root.position.x - impactPos.x, u.root.position.y + 0.9 - impactPos.y);
         if (dist <= radius) {
-          const dmg = Math.round(82 * mult * (1 - (dist / radius) * 0.35));
-          this._damageUnit(u, dmg, false, u.root.position.x >= impactPos.x ? 1 : -1, '🎆 -' + dmg);
+          const dmg = Math.round(155 * mult * (1 - (dist / radius) * 0.3));
+          this._damageUnit(u, dmg, false, u.root.position.x >= impactPos.x ? 1 : -1, '🎆 -' + dmg, true);
         }
       });
 
       this.blocks.forEach((blk) => {
         if (blk.destroyed || !blk.destructible) return;
         if (Math.hypot(blk.x - impactPos.x, blk.y + blk.h / 2 - impactPos.y) <= radius + Math.max(blk.w, blk.h) * 0.5) {
-          this._damageBlock(blk, 155 * mult);
+          this._damageBlock(blk, 220 * mult);
         }
       });
       this._igniteNearbyTnt(impactPos, radius);
@@ -2479,8 +2697,11 @@
     _advanceToPlayerTurn() {
       if (this._checkEndConditions()) return;
       if (this.cooldowns.fire > 0) this.cooldowns.fire--;
+      if (this.cooldowns.cannon > 0) this.cooldowns.cannon--;
       if (this.cooldowns.thor > 0) this.cooldowns.thor--;
+      if (this.cooldowns.meteor > 0) this.cooldowns.meteor--;
       if (this.cooldowns.frost > 0) this.cooldowns.frost--;
+      if (this.cooldowns.dragon > 0) this.cooldowns.dragon--;
       if (this.cooldowns.firework > 0) this.cooldowns.firework--;
       this.state = 'PLAYER_AIM';
       this._updateHeroHighlights();
@@ -2985,8 +3206,10 @@
         cooldowns: Object.assign({}, this.cooldowns),
         thorUnlocked: !!(this.currentLevelData && this.currentLevelData.thorUnlocked),
         thorAlive: !!this._getAliveHero('thor'),
+        meteorUnlocked: !!(this.currentLevelData && this.currentLevelData.id >= 3),
         frostUnlocked: !!(this.currentLevelData && this.currentLevelData.frostUnlocked),
         wizardAlive: !!this._getAliveHero('wizard'),
+        dragonUnlocked: !!(this.currentLevelData && this.currentLevelData.id >= 5),
         fireworkUnlocked: !!(this.currentLevelData && this.currentLevelData.fireworkUnlocked),
         upgrades: Object.assign({}, Store.data.upgrades),
         skins: Object.assign({}, Store.data.skins),

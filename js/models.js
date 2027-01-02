@@ -1626,6 +1626,64 @@
     return group;
   }
 
+  /** Blue Heavy Siege Cannonball (💣 攻城巨炮: smashes shields & wooden fortresses!) */
+  function createCannonballMesh() {
+    const group = new THREE.Group();
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.48, 14, 12), SharedMats.iron);
+    ball.castShadow = true;
+    const band1 = new THREE.Mesh(new THREE.TorusGeometry(0.47, 0.075, 8, 16), SharedMats.gold);
+    const band2 = band1.clone();
+    band2.rotation.y = Math.PI / 2;
+    const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 0), SharedMats.flameInner);
+    core.position.x = 0.45;
+    const trailGeo = new THREE.ConeGeometry(0.22, 4.4, 8);
+    trailGeo.rotateZ(-Math.PI / 2);
+    const trail = new THREE.Mesh(trailGeo, SharedMats.arrowTrailFire);
+    trail.position.x = -2.4;
+    group.add(ball, band1, band2, core, trail);
+    return group;
+  }
+
+  /** Blue Molten Meteor Boulder (☄️ 陨石天降: triggers 3-meteor volcanic sky barrage!) */
+  function createMeteorMesh(scale) {
+    const group = new THREE.Group();
+    const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.56, 0), SharedMats.flameArmor);
+    rock.castShadow = true;
+    const glow = new THREE.Mesh(new THREE.OctahedronGeometry(0.72, 0), SharedMats.flameOuter);
+    glow.scale.set(1.2, 0.92, 0.92);
+    const trailGeo = new THREE.ConeGeometry(0.32, 5.2, 8);
+    trailGeo.rotateZ(-Math.PI / 2);
+    const trail = new THREE.Mesh(trailGeo, SharedMats.arrowTrailFire);
+    trail.position.x = -2.9;
+    group.add(rock, glow, trail);
+    if (scale) group.scale.setScalar(scale);
+    return group;
+  }
+
+  /** Blue Celestial Dragon Piercing Lance (🐉 圣龙光矛: pierces through multiple enemies & walls!) */
+  function createDragonLanceMesh() {
+    const group = new THREE.Group();
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.065, 2.5, 8), SharedMats.celestialGlow);
+    shaft.rotation.z = -Math.PI / 2;
+    const head = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.72, 6), SharedMats.thorGlow);
+    head.rotation.z = -Math.PI / 2;
+    head.position.x = 1.45;
+    // Swept golden dragon-wing fins!
+    const finGeo = new THREE.BoxGeometry(0.7, 0.44, 0.06);
+    const fin1 = new THREE.Mesh(finGeo, SharedMats.gold);
+    fin1.position.set(0.55, 0.2, 0);
+    fin1.rotation.z = -0.45;
+    const fin2 = new THREE.Mesh(finGeo, SharedMats.gold);
+    fin2.position.set(0.55, -0.2, 0);
+    fin2.rotation.z = 0.45;
+    const trailGeo = new THREE.ConeGeometry(0.22, 5.6, 8);
+    trailGeo.rotateZ(-Math.PI / 2);
+    const trail = new THREE.Mesh(trailGeo, SharedMats.arrowTrailStar);
+    trail.position.x = -3.2;
+    group.add(shaft, head, fin1, fin2, trail);
+    return group;
+  }
+
   global.QiuqiuModels = {
     SharedMats,
     createSkyDome,
@@ -1651,6 +1709,9 @@
     createThorHammerMesh,
     createFrostShardMesh,
     createFireworkMesh,
+    createCannonballMesh,
+    createMeteorMesh,
+    createDragonLanceMesh,
     createEnemyBombMesh,
     createEnemyLightningMesh,
     createArrowMesh

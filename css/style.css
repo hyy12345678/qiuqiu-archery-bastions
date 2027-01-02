@@ -954,17 +954,18 @@ body {
   transform: scale(0.94);
 }
 .skill-bar-grid {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
   align-items: center;
-  gap: 10px;
+  gap: 8px;
 }
 
 .skill-btn {
   position: relative;
-  width: 92px;
-  height: 76px;
-  border-radius: 18px;
-  border: 3px solid rgba(255, 255, 255, 0.4);
+  width: 82px;
+  height: 70px;
+  border-radius: 16px;
+  border: 2.5px solid rgba(255, 255, 255, 0.4);
   background: linear-gradient(180deg, #3c547d 0%, #233452 100%);
   color: #ffffff;
   display: flex;
@@ -1018,6 +1019,28 @@ body {
 .skill-btn.skill-firework.active {
   border-color: #ffe269;
   box-shadow: 0 8px 24px rgba(224, 77, 255, 0.65), 0 5px 0 #5b0d94;
+}
+.skill-btn.skill-cannon {
+  background: linear-gradient(180deg, #5c6b82 0%, #2a3444 100%);
+  border-color: #ffcf56;
+}
+.skill-btn.skill-cannon.active {
+  border-color: #ffe45e;
+  box-shadow: 0 8px 24px rgba(255, 198, 60, 0.65), 0 5px 0 #18202c;
+}
+.skill-btn.skill-meteor {
+  background: linear-gradient(180deg, #ff542e 0%, #9e1420 100%);
+}
+.skill-btn.skill-meteor.active {
+  border-color: #ffe059;
+  box-shadow: 0 8px 24px rgba(255, 84, 46, 0.72), 0 5px 0 #660a12;
+}
+.skill-btn.skill-dragon {
+  background: linear-gradient(180deg, #f5b82e 0%, #b5600a 100%);
+}
+.skill-btn.skill-dragon.active {
+  border-color: #82f7ff;
+  box-shadow: 0 8px 24px rgba(255, 212, 71, 0.78), 0 5px 0 #703904;
 }
 
 .skill-btn:disabled {
@@ -1788,7 +1811,7 @@ body.is-aiming #cam-control-bar {
   }
   .skill-bar-grid {
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 6px;
     width: 100%;
   }
@@ -1972,8 +1995,13 @@ body.is-aiming #cam-control-bar {
     padding: 5px 8px;
     gap: 4px;
   }
+  .skill-bar-grid {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: 4px;
+  }
   .skill-btn {
-    height: 46px;
+    width: 100%;
+    height: 44px;
   }
   .skill-icon {
     font-size: 18px;

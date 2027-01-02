@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>球球的弓箭堡垒：城堡战争 | qiuqiu Archery Bastions: Castle War</title>
-  <link rel="stylesheet" href="css/style.css?v=20261231h" />
+  <link rel="stylesheet" href="css/style.css?v=20270102" />
 </head>
 <body>
   <!-- 3D WebGL Canvas -->
@@ -135,39 +135,59 @@
     <span class="stp-caret">切换 ▴</span>
   </button>
 
-  <!-- Bottom 5-Skill Hero Bar (Visible during combat; collapsible & auto-closes on mobile selection!) -->
+  <!-- Bottom 8-Weapon Hero Bar (Visible during combat; collapsible & auto-closes on mobile selection!) -->
   <footer id="skill-bar" class="hidden">
     <div class="skill-bar-head">
-      <span class="sb-hint">选择箭矢 / 英雄技能（选好后拖拽画面即可发射）</span>
-      <button id="btn-close-skillbar" class="sb-close-btn" type="button" title="收起技能栏">✕ 收起</button>
+      <span class="sb-hint">选择超级武器 / 英雄大招（选好后拖拽画面即可发射）</span>
+      <button id="btn-close-skillbar" class="sb-close-btn" type="button" title="收起武器栏">✕ 收起</button>
     </div>
     <div class="skill-bar-grid">
-      <button id="skill-normal" class="skill-btn skill-normal active" title="普通箭雨：全员齐射（Lv.4神箭王单人双发！）">
+      <button id="skill-normal" class="skill-btn skill-normal active" title="普通箭雨：全员齐射（高阶士兵连发+爆炸+元素附魔！）">
         <span class="skill-icon">🏹</span>
         <span class="skill-label">普通箭雨</span>
       </button>
 
-      <button id="skill-fire" class="skill-btn skill-fire" title="燃烧火箭：高伤范围灼烧，引爆炸药桶与木墙">
+      <button id="skill-fire" class="skill-btn skill-fire" title="燃烧火箭：全员齐射高伤灼烧箭雨，引爆炸药桶与木墙（冷却1回合）">
         <span class="skill-icon">🔥</span>
         <span class="skill-label">燃烧火箭</span>
         <span id="cd-fire" class="skill-mask"></span>
       </button>
 
-      <button id="skill-thor" class="skill-btn skill-thor" title="雷神之锤：召唤天降3D闪电光柱击飞并眩晕敌人">
+      <button id="skill-cannon" class="skill-btn skill-cannon" title="攻城巨炮：发射重型黄金穿甲炮弹，无视护甲轰碎城墙与重盾！">
+        <span class="skill-icon">💣</span>
+        <span class="skill-label">攻城巨炮</span>
+        <span id="cd-cannon" class="skill-mask"></span>
+      </button>
+
+      <button id="skill-thor" class="skill-btn skill-thor" title="雷神之锤：召唤天降3D闪电光柱重击并眩晕敌人">
         <span class="skill-icon">⚡</span>
         <span class="skill-label">雷神之锤</span>
         <span id="cd-thor" class="skill-mask"></span>
         <span id="lock-thor" class="skill-mask">🔒第2关</span>
       </button>
 
-      <button id="skill-frost" class="skill-btn skill-frost" title="寒冰法师：冰冻大范围敌人使其下回合无法反击">
+      <button id="skill-meteor" class="skill-btn skill-meteor" title="陨石天降：召唤3颗天外炽热陨石轰炸敌方城堡！">
+        <span class="skill-icon">☄️</span>
+        <span class="skill-label">陨石天降</span>
+        <span id="cd-meteor" class="skill-mask"></span>
+        <span id="lock-meteor" class="skill-mask">🔒第3关</span>
+      </button>
+
+      <button id="skill-frost" class="skill-btn skill-frost" title="寒冰法师：冰冻大范围敌人使其连续2回合无法反击">
         <span class="skill-icon">❄️</span>
         <span class="skill-label">寒冰法师</span>
         <span id="cd-frost" class="skill-mask"></span>
         <span id="lock-frost" class="skill-mask">🔒第4关</span>
       </button>
 
-      <button id="skill-firework" class="skill-btn skill-firework" title="烟花巨箭：发射礼花火箭造成超大范围炫彩爆破">
+      <button id="skill-dragon" class="skill-btn skill-dragon" title="圣龙光矛：无视盾牌与护甲，直线贯穿多名敌人与整座木墙！">
+        <span class="skill-icon">🐉</span>
+        <span class="skill-label">圣龙光矛</span>
+        <span id="cd-dragon" class="skill-mask"></span>
+        <span id="lock-dragon" class="skill-mask">🔒第5关</span>
+      </button>
+
+      <button id="skill-firework" class="skill-btn skill-firework" title="烟花巨箭：发射超级礼花火箭造成超大范围毁灭爆破">
         <span class="skill-icon">🎆</span>
         <span class="skill-label">烟花巨箭</span>
         <span id="cd-firework" class="skill-mask"></span>
@@ -299,9 +319,9 @@
   <script src="js/store.js?v=20261231h"></script>
   <script src="js/textures.js?v=20261230"></script>
   <script src="js/levels.js?v=20270101"></script>
-  <script src="js/models.js?v=20270101"></script>
-  <script src="js/effects.js?v=20261231b"></script>
-  <script src="js/game.js?v=20270101"></script>
-  <script src="js/main.js?v=20270101"></script>
+  <script src="js/models.js?v=20270102"></script>
+  <script src="js/effects.js?v=20270102"></script>
+  <script src="js/game.js?v=20270102"></script>
+  <script src="js/main.js?v=20270102"></script>
 </body>
 </html>

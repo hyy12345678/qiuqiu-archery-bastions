@@ -55,14 +55,22 @@
     const aimGuideHint = document.getElementById('aim-guide-hint');
     const btnNormal = document.getElementById('skill-normal');
     const btnFire = document.getElementById('skill-fire');
+    const btnCannon = document.getElementById('skill-cannon');
     const btnThor = document.getElementById('skill-thor');
+    const btnMeteor = document.getElementById('skill-meteor');
     const btnFrost = document.getElementById('skill-frost');
+    const btnDragon = document.getElementById('skill-dragon');
     const btnFirework = document.getElementById('skill-firework');
     const cdFire = document.getElementById('cd-fire');
+    const cdCannon = document.getElementById('cd-cannon');
     const cdThor = document.getElementById('cd-thor');
     const lockThor = document.getElementById('lock-thor');
+    const cdMeteor = document.getElementById('cd-meteor');
+    const lockMeteor = document.getElementById('lock-meteor');
     const cdFrost = document.getElementById('cd-frost');
     const lockFrost = document.getElementById('lock-frost');
+    const cdDragon = document.getElementById('cd-dragon');
+    const lockDragon = document.getElementById('lock-dragon');
     const cdFirework = document.getElementById('cd-firework');
     const lockFirework = document.getElementById('lock-firework');
 
@@ -116,8 +124,11 @@
     const SKILL_META = {
       normal: { icon: '🏹', label: '普通箭雨' },
       fire: { icon: '🔥', label: '燃烧火箭' },
+      cannon: { icon: '💣', label: '攻城巨炮' },
       thor: { icon: '⚡', label: '雷神之锤' },
+      meteor: { icon: '☄️', label: '陨石天降' },
       frost: { icon: '❄️', label: '寒冰法师' },
+      dragon: { icon: '🐉', label: '圣龙光矛' },
       firework: { icon: '🎆', label: '烟花巨箭' }
     };
 
@@ -459,8 +470,11 @@
         // Skill bar states
         btnNormal.classList.toggle('active', st.selectedSkill === 'normal');
         btnFire.classList.toggle('active', st.selectedSkill === 'fire');
+        if (btnCannon) btnCannon.classList.toggle('active', st.selectedSkill === 'cannon');
         btnThor.classList.toggle('active', st.selectedSkill === 'thor');
+        if (btnMeteor) btnMeteor.classList.toggle('active', st.selectedSkill === 'meteor');
         btnFrost.classList.toggle('active', st.selectedSkill === 'frost');
+        if (btnDragon) btnDragon.classList.toggle('active', st.selectedSkill === 'dragon');
         btnFirework.classList.toggle('active', st.selectedSkill === 'firework');
 
         const canPick = st.state === 'PLAYER_AIM';
@@ -471,8 +485,21 @@
         cdFire.style.display = fireCd > 0 ? 'flex' : 'none';
         if (fireCd > 0) cdFire.textContent = fireCd + '回合';
 
+        if (btnCannon && cdCannon) {
+          const cannonCd = st.cooldowns.cannon || 0;
+          btnCannon.disabled = !canPick || cannonCd > 0;
+          cdCannon.style.display = cannonCd > 0 ? 'flex' : 'none';
+          if (cannonCd > 0) cdCannon.textContent = cannonCd + '回合';
+        }
+
         updateSkillLockCd(btnThor, lockThor, cdThor, st.thorUnlocked, st.thorAlive, '🔒第2关', st.cooldowns.thor || 0, canPick);
+        if (btnMeteor && lockMeteor && cdMeteor) {
+          updateSkillLockCd(btnMeteor, lockMeteor, cdMeteor, st.meteorUnlocked, true, '🔒第3关', st.cooldowns.meteor || 0, canPick);
+        }
         updateSkillLockCd(btnFrost, lockFrost, cdFrost, st.frostUnlocked, st.wizardAlive, '🔒第4关', st.cooldowns.frost || 0, canPick);
+        if (btnDragon && lockDragon && cdDragon) {
+          updateSkillLockCd(btnDragon, lockDragon, cdDragon, st.dragonUnlocked, true, '🔒第5关', st.cooldowns.dragon || 0, canPick);
+        }
         updateSkillLockCd(btnFirework, lockFirework, cdFirework, st.fireworkUnlocked, true, '🔒第6关', st.cooldowns.firework || 0, canPick);
 
         if (btnScout) {
@@ -517,7 +544,16 @@
         // Keep #drag-pill cleanly anchored at the bottom center (via CSS) so it NEVER blocks the trajectory arc!
         dragPill.classList.remove('pill-cancel', 'pill-lock-head', 'pill-lock-hit');
         if (d.valid) {
-          const iconMap = { thor: '⚡', frost: '❄️', firework: '🎆', fire: '🔥', normal: '🏹' };
+          const iconMap = {
+            thor: '⚡',
+            frost: '❄️',
+            firework: '🎆',
+            fire: '🔥',
+            cannon: '💣',
+            meteor: '☄️',
+            dragon: '🐉',
+            normal: '🏹'
+          };
           const stats = '仰角 ' + d.angleDeg + '° · 力度 ' + d.powerPct + '%';
           if (d.hitKind === 'headshot') {
             dragPill.textContent = '🎯 爆头锁定！' + stats;
@@ -763,8 +799,11 @@
 
     btnNormal.addEventListener('click', () => handleSkillPick('normal'));
     btnFire.addEventListener('click', () => handleSkillPick('fire'));
+    if (btnCannon) btnCannon.addEventListener('click', () => handleSkillPick('cannon'));
     btnThor.addEventListener('click', () => handleSkillPick('thor'));
+    if (btnMeteor) btnMeteor.addEventListener('click', () => handleSkillPick('meteor'));
     btnFrost.addEventListener('click', () => handleSkillPick('frost'));
+    if (btnDragon) btnDragon.addEventListener('click', () => handleSkillPick('dragon'));
     btnFirework.addEventListener('click', () => handleSkillPick('firework'));
 
     if (btnCloseSkillbar) {

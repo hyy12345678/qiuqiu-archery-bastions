@@ -553,6 +553,46 @@
       }
     }
 
+    /** Molten volcanic meteor crater blast (☄️ 陨石天降!) */
+    spawnMeteorStrike(pos) {
+      this._spawnShockwave(new THREE.Vector3(pos.x, pos.y + 0.25, pos.z), 0xff5a1f, 5.4, 0.56);
+      this._spawnShockwave(new THREE.Vector3(pos.x, pos.y + 0.45, pos.z), 0xffe042, 3.8, 0.42);
+      for (let i = 0; i < 26; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const sp = 2.8 + Math.random() * 8.2;
+        this._spawnParticle({
+          geo: i % 3 === 0 ? this.geoCube : this.geoOcta,
+          color: i % 3 === 0 ? 0xff451a : i % 3 === 1 ? 0xffa624 : 0xffe85c,
+          pos: pos,
+          vel: new THREE.Vector3(Math.cos(a) * sp, 4.5 + Math.random() * 8.0, Math.sin(a) * sp),
+          size: 0.28 + Math.random() * 0.34,
+          life: 0.65 + Math.random() * 0.4,
+          gravity: 14,
+          spin: 11
+        });
+      }
+    }
+
+    /** Radiant golden-cyan energy burst when Dragon Lance pierces an enemy or wall (🐉 圣龙光矛!) */
+    spawnDragonPierce(pos) {
+      this._spawnShockwave(pos, 0xffe85c, 3.6, 0.42);
+      this._spawnShockwave(pos, 0x5cf4ff, 2.4, 0.32);
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2;
+        const sp = 3.2 + Math.random() * 4.8;
+        this._spawnParticle({
+          geo: this.geoOcta,
+          color: i % 2 === 0 ? 0xffe85c : 0x5cf4ff,
+          pos: pos,
+          vel: new THREE.Vector3(Math.cos(a) * sp, Math.sin(a) * sp + 1.5, (Math.random() - 0.5) * 4),
+          size: 0.24 + Math.random() * 0.14,
+          life: 0.5 + Math.random() * 0.25,
+          gravity: 4,
+          spin: 12
+        });
+      }
+    }
+
     /** Golden celebratory Merge / Upgrade sparkle burst on Blue Castle (scales up to Lv.10!) */
     spawnMergeEffect(pos, newTier) {
       const tierColors = {
